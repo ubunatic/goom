@@ -1,0 +1,213 @@
+package main
+
+import (
+	"encoding/binary"
+	"fmt"
+	"os"
+	"sync/atomic"
+	"syscall"
+	"time"
+	"unsafe"
+
+	"github.com/veandco/go-sdl2/sdl"
+
+	"github.com/tinogoehlert/goom/internal/doom"
+	"github.com/tinogoehlert/goom/internal/game"
+	"github.com/tinogoehlert/goom/internal/platform"
+)
+
+// Layout shared with loom-doom (loom-games internal/doom/shm.go).
+const (
+	framePath = "/dev/shm/loom_doom_shm"
+
+	width, height = 320, 200
+	headerSize    = 64
+	pixelSize     = width * height * 4
+	statsSize     = 64
+	frameSize     = headerSize + pixelSize + statsSize
+
+	ringCapacity  = 256
+	ringEventSize = 56
+	ringSize      = 64 + ringCapacity*ringEventSize + 64
+
+	statsKnown, statsPlaying, statsMenu, statsBar = 1, 2, 4, 8
+)
+
+// host connects the game to loom-doom's shared memory.
+type host struct {
+	frame  []byte
+	ring   []byte // nil without input
+	status func() doom.Status
+	quit   <-chan os.Signal
+	period time.Duration
+	next   time.Time
+	seq    uint64
+}
+
+func mapFile(path string, flags, size int) ([]byte, error) {
+	f, err := os.OpenFile(path, flags, 0o600)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	if flags&os.O_CREATE != 0 {
+		if err := f.Truncate(int64(size)); err != nil {
+			return nil, err
+		}
+	} else if info, err := f.Stat(); err != nil || info.Size() < int64(size) {
+		return nil, fmt.Errorf("%s: shorter than %d bytes", path, size)
+	}
+	return syscall.Mmap(int(f.Fd()), 0, size, syscall.PROT_READ|syscall.PROT_WRITE, syscall.MAP_SHARED)
+}
+
+func newHost(frame, ring string, fps int, quit <-chan os.Signal) (*host, error) {
+	h := &host{quit: quit, period: time.Second / time.Duration(fps)}
+	var err error
+	if h.frame, err = mapFile(frame, os.O_CREATE|os.O_RDWR, frameSize); err != nil {
+		return nil, fmt.Errorf("frame memory: %w", err)
+	}
+	h.storeSeq(0)
+	if ring != "" {
+		if h.ring, err = mapFile(ring, os.O_RDWR, ringSize); err != nil {
+			h.close()
+			return nil, fmt.Errorf("input ring: %w", err)
+		}
+	}
+	return h, nil
+}
+
+func (h *host) close() {
+	syscall.Munmap(h.frame)
+	if h.ring != nil {
+		syscall.Munmap(h.ring)
+	}
+}
+
+func (h *host) storeSeq(v uint64) {
+	atomic.StoreUint64((*uint64)(unsafe.Pointer(&h.frame[0])), v)
+}
+
+// Events drains the input ring.
+func (h *host) Events(fn func(platform.Event)) {
+	select {
+	case <-h.quit:
+		fn(platform.Event{Type: platform.EvQuit})
+	default:
+	}
+	if h.ring == nil {
+		return
+	}
+	head := atomic.LoadUint32((*uint32)(unsafe.Pointer(&h.ring[0])))
+	tailPtr := (*uint32)(unsafe.Pointer(&h.ring[4]))
+	tail := atomic.LoadUint32(tailPtr)
+	for ; tail != head; tail++ {
+		off := 64 + int(tail%ringCapacity)*ringEventSize
+		if ev, ok := translate(h.ring[off : off+ringEventSize]); ok {
+			fn(ev)
+		}
+	}
+	atomic.StoreUint32(tailPtr, tail)
+}
+
+// translate reads an SDL2 event. Text input events are not needed, the game
+// takes characters from the key presses.
+func translate(b []byte) (platform.Event, bool) {
+	le := binary.LittleEndian
+	switch t := le.Uint32(b); t {
+	case sdl.KEYDOWN, sdl.KEYUP:
+		return platform.KeyEvent(sdl.Keycode(le.Uint32(b[20:])), sdl.Keymod(le.Uint16(b[24:])), t == sdl.KEYDOWN)
+	case sdl.MOUSEMOTION:
+		return platform.Event{Type: platform.EvMouseMove, DX: int(int32(le.Uint32(b[28:]))), DY: int(int32(le.Uint32(b[32:])))}, true
+	case sdl.MOUSEBUTTONDOWN, sdl.MOUSEBUTTONUP:
+		key, ok := map[byte]platform.Key{sdl.BUTTON_LEFT: platform.KeyMouse1,
+			sdl.BUTTON_RIGHT: platform.KeyMouse2, sdl.BUTTON_MIDDLE: platform.KeyMouse3}[b[16]]
+		ev := platform.Event{Type: platform.EvKeyUp, Key: key}
+		if t == sdl.MOUSEBUTTONDOWN {
+			ev.Type = platform.EvKeyDown
+		}
+		return ev, ok
+	case sdl.MOUSEWHEEL:
+		y := int32(le.Uint32(b[20:]))
+		key := platform.KeyWheelUp
+		if y < 0 {
+			key = platform.KeyWheelDown
+		}
+		return platform.Event{Type: platform.EvKeyDown, Key: key}, y != 0
+	}
+	return platform.Event{}, false
+}
+
+func monotonic() uint64 {
+	var ts syscall.Timespec
+	syscall.Syscall(syscall.SYS_CLOCK_GETTIME, 1 /* CLOCK_MONOTONIC */, uintptr(unsafe.Pointer(&ts)), 0)
+	return uint64(ts.Nano())
+}
+
+// Present publishes a frame and waits for the next one to be due.
+func (h *host) Present(rgba []byte, w, ht int) {
+	if w == width && ht == height {
+		h.publish(rgba)
+	}
+	h.next = h.next.Add(h.period)
+	if d := time.Until(h.next); d > 0 {
+		time.Sleep(d)
+	} else {
+		h.next = time.Now()
+	}
+}
+
+func (h *host) publish(rgba []byte) {
+	le := binary.LittleEndian
+	h.storeSeq(h.seq + 1) // odd: being written
+	for i, v := range []uint32{width, height, width * 4, 2 /* RGBA */} {
+		le.PutUint32(h.frame[8+4*i:], v)
+	}
+	le.PutUint64(h.frame[24:], monotonic())
+	for i, v := range []uint32{width, height, width, height, 3 /* headless */} {
+		le.PutUint32(h.frame[32+4*i:], v)
+	}
+	copy(h.frame[headerSize:], rgba)
+	h.putStats(h.frame[headerSize+pixelSize:])
+	h.seq += 2
+	h.storeSeq(h.seq)
+}
+
+func (h *host) putStats(b []byte) {
+	clear(b[:statsSize])
+	if h.status == nil {
+		return
+	}
+	s := h.status()
+	flags := uint32(statsKnown)
+	if s.Menu {
+		flags |= statsMenu
+	}
+	le := binary.LittleEndian
+	if p := s.Player; s.Playing && p != nil {
+		flags |= statsPlaying | statsBar
+		values := []int{p.Health, p.ArmorPoints, int(p.ReadyWeapon)}
+		for i := range game.NumAmmo {
+			values = append(values, p.Ammo[i])
+		}
+		for i := range game.NumAmmo {
+			values = append(values, p.MaxAmmo[i])
+		}
+		for i, v := range values {
+			le.PutUint32(b[4+4*i:], uint32(int32(v)))
+		}
+		var weapons, keys uint32
+		for i, owned := range p.WeaponOwned {
+			if owned {
+				weapons |= 1 << i
+			}
+		}
+		for i, owned := range p.Cards {
+			if owned {
+				keys |= 1 << i
+			}
+		}
+		le.PutUint32(b[48:], weapons)
+		le.PutUint32(b[52:], keys)
+	}
+	le.PutUint32(b, flags)
+}

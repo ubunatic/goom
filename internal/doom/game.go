@@ -36,6 +36,8 @@ type Options struct {
 	ShotTics    int
 	Keys        string // scripted key presses for ShotPath, "tic:key,..."
 
+	Host platform.Host // embedding program instead of a window
+
 	Net         *netgame.Session // set for a net game
 	NetSettings netgame.Settings
 
@@ -117,7 +119,7 @@ func New(opts Options) (*Game, error) {
 	if opts.ShotPath == "" { // scripted runs use the defaults
 		set = loadSettings(settingsPath())
 	}
-	plat, err := platform.New(platform.Config{Title: "goom", Width: w, Height: h, Scale: opts.WindowScale,
+	plat, err := platform.New(platform.Config{Host: opts.Host, Title: "goom", Width: w, Height: h, Scale: opts.WindowScale,
 		Fullscreen: opts.Fullscreen || set.Fullscreen, NoSound: opts.NoSound, NoMusic: opts.NoMusic, SoundFont: opts.SoundFont})
 	if err != nil {
 		return nil, err
@@ -149,7 +151,9 @@ func (g *Game) Close() {
 		g.net.s.Close()
 	}
 	if g.opts.ShotPath == "" { // scripted runs leave the settings alone
-		g.settings.Fullscreen = g.plat.Fullscreen()
+		if g.opts.Host == nil {
+			g.settings.Fullscreen = g.plat.Fullscreen()
+		}
 		if err := g.settings.save(settingsPath()); err != nil {
 			fmt.Fprintln(os.Stderr, "goom: saving settings:", err)
 		}

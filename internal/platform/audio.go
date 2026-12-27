@@ -125,7 +125,8 @@ func (p *Platform) SetVolumes(sfx, music int) {
 		return
 	}
 	p.sfxVol = clamp(sfx, 0, 15)
-	mix.VolumeMusic(clamp(music, 0, 15) * 128 / 15)
+	// half scale: FluidSynth clips loud songs at full volume
+	mix.VolumeMusic(clamp(music, 0, 15) * 64 / 15)
 }
 
 func clamp(v, lo, hi int) int {

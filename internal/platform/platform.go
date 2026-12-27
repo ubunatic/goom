@@ -11,7 +11,19 @@ import (
 	"github.com/veandco/go-sdl2/sdl"
 )
 
+// Host replaces the window and input devices for an embedding program, which
+// gets the frames and supplies the events. Audio still plays through SDL.
+type Host interface {
+	// Events passes on the input that arrived since the last call.
+	Events(fn func(Event))
+	// Present receives a w x h RGBA frame, valid until it returns. It must
+	// block until the next frame is due, as there is no vsync to do that.
+	Present(rgba []byte, w, h int)
+}
+
 type Config struct {
+	Host Host // nil opens a window
+
 	Title      string
 	Width      int // size of the frame buffer
 	Height     int
@@ -62,11 +74,23 @@ type Platform struct {
 	musicMem []byte
 	sfxVol   int
 	pads     gamepads
+	host     Host
 }
 
 const NumChannels = 16
 
 func New(cfg Config) (*Platform, error) {
+	if cfg.Host != nil {
+		p := &Platform{host: cfg.Host, chunks: map[string]*mix.Chunk{}, noMusic: cfg.NoMusic, sfxVol: 15}
+		if !cfg.NoSound {
+			if err := sdl.Init(sdl.INIT_AUDIO); err != nil {
+				fmt.Fprintln(os.Stderr, "goom: no audio:", err)
+			} else {
+				p.openAudio(cfg)
+			}
+		}
+		return p, p.Resize(cfg.Width, cfg.Height)
+	}
 	if err := sdl.Init(sdl.INIT_VIDEO | sdl.INIT_AUDIO | sdl.INIT_EVENTS | sdl.INIT_GAMECONTROLLER); err != nil {
 		return nil, fmt.Errorf("sdl init: %w", err)
 	}
@@ -97,18 +121,23 @@ func New(cfg Config) (*Platform, error) {
 	}
 	p.pads.init()
 	if !cfg.NoSound {
-		if err := mix.OpenAudio(44100, mix.DEFAULT_FORMAT, 2, 1024); err == nil {
-			p.audio = true
-			mix.AllocateChannels(NumChannels)
-			// FluidSynth stays silent without a SoundFont
-			if sf := findSoundFont(cfg.SoundFont); sf != "" {
-				mix.SetSoundFonts(sf)
-			} else if !cfg.NoMusic {
-				fmt.Fprintln(os.Stderr, "goom: no SoundFont found, music may be silent (use -soundfont)")
-			}
-		}
+		p.openAudio(cfg)
 	}
 	return p, nil
+}
+
+func (p *Platform) openAudio(cfg Config) {
+	if err := mix.OpenAudio(44100, mix.DEFAULT_FORMAT, 2, 1024); err != nil {
+		return
+	}
+	p.audio = true
+	mix.AllocateChannels(NumChannels)
+	// FluidSynth stays silent without a SoundFont
+	if sf := findSoundFont(cfg.SoundFont); sf != "" {
+		mix.SetSoundFonts(sf)
+	} else if !cfg.NoMusic {
+		fmt.Fprintln(os.Stderr, "goom: no SoundFont found, music may be silent (install a General MIDI SoundFont, or use -soundfont or SDL_SOUNDFONTS)")
+	}
 }
 
 func (p *Platform) Close() {
@@ -123,14 +152,20 @@ func (p *Platform) Close() {
 		}
 		mix.CloseAudio()
 	}
-	p.tex.Destroy()
-	p.ren.Destroy()
-	p.win.Destroy()
+	if p.host == nil {
+		p.tex.Destroy()
+		p.ren.Destroy()
+		p.win.Destroy()
+	}
 	sdl.Quit()
 }
 
 // Resize changes the size of the frames given to Present.
 func (p *Platform) Resize(w, h int) error {
+	if p.host != nil {
+		p.w, p.h, p.rgba = w, h, make([]byte, w*h*4)
+		return nil
+	}
 	tex, err := p.ren.CreateTexture(sdl.PIXELFORMAT_ABGR8888, sdl.TEXTUREACCESS_STREAMING, int32(w), int32(h))
 	if err != nil {
 		return fmt.Errorf("create texture: %w", err)
@@ -146,6 +181,9 @@ func (p *Platform) Resize(w, h int) error {
 
 // OutputSize is the size of the window or screen in pixels.
 func (p *Platform) OutputSize() (int, int) {
+	if p.host != nil {
+		return p.w, p.h * 6 / 5
+	}
 	w, h, err := p.ren.GetOutputSize()
 	if err != nil {
 		return 0, 0
@@ -160,6 +198,10 @@ func (p *Platform) Present(screen []byte, pal *[256][3]byte) {
 		j := i * 4
 		px[j], px[j+1], px[j+2], px[j+3] = rgb[0], rgb[1], rgb[2], 255
 	}
+	if p.host != nil {
+		p.host.Present(px, p.w, p.h)
+		return
+	}
 	p.tex.Update(nil, unsafe.Pointer(&px[0]), p.w*4)
 	p.ren.SetDrawColor(0, 0, 0, 255)
 	p.ren.Clear()
@@ -172,14 +214,22 @@ func (p *Platform) SetMouseGrab(on bool) {
 		return
 	}
 	p.grab = on
-	sdl.SetRelativeMouseMode(on)
+	if p.host == nil {
+		sdl.SetRelativeMouseMode(on)
+	}
 }
 
 func (p *Platform) Fullscreen() bool {
+	if p.host != nil {
+		return false
+	}
 	return p.win.GetFlags()&sdl.WINDOW_FULLSCREEN_DESKTOP != 0
 }
 
 func (p *Platform) SetFullscreen(on bool) {
+	if p.host != nil {
+		return
+	}
 	var flags uint32
 	if on {
 		flags = sdl.WINDOW_FULLSCREEN_DESKTOP
@@ -188,6 +238,9 @@ func (p *Platform) SetFullscreen(on bool) {
 }
 
 func (p *Platform) SetIcon(img *image.NRGBA) {
+	if p.host != nil {
+		return
+	}
 	b := img.Bounds()
 	s, err := sdl.CreateRGBSurfaceWithFormatFrom(unsafe.Pointer(&img.Pix[0]), int32(b.Dx()), int32(b.Dy()),
 		32, int32(img.Stride), sdl.PIXELFORMAT_ABGR8888)

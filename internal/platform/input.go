@@ -75,32 +75,45 @@ func translateKey(k sdl.Keycode) Key {
 	return KeyNone
 }
 
+// KeyEvent translates an SDL2 key press or release, ok is false for keys the
+// game does not know.
+func KeyEvent(sym sdl.Keycode, mod sdl.Keymod, down bool) (ev Event, ok bool) {
+	k := translateKey(sym)
+	if k == KeyNone {
+		return ev, false
+	}
+	if !down {
+		return Event{Type: EvKeyUp, Key: k}, true
+	}
+	ev = Event{Type: EvKeyDown, Key: k}
+	if k < 127 {
+		ev.Char = rune(k)
+		if mod&sdl.KMOD_SHIFT != 0 && k >= 'a' && k <= 'z' {
+			ev.Char -= 32
+		}
+	}
+	return ev, true
+}
+
 func (p *Platform) PollEvents(fn func(Event)) {
+	if p.host != nil {
+		p.host.Events(fn)
+		return
+	}
 	for e := sdl.PollEvent(); e != nil; e = sdl.PollEvent() {
 		switch e := e.(type) {
 		case *sdl.QuitEvent:
 			fn(Event{Type: EvQuit})
 		case *sdl.KeyboardEvent:
-			k := translateKey(e.Keysym.Sym)
-			if k == KeyNone {
+			ev, ok := KeyEvent(e.Keysym.Sym, sdl.Keymod(e.Keysym.Mod), e.Type == sdl.KEYDOWN)
+			if !ok {
 				continue
 			}
-			if e.Type == sdl.KEYDOWN {
-				if k == KeyEnter && e.Keysym.Mod&sdl.KMOD_ALT != 0 {
-					p.ToggleFullscreen()
-					continue
-				}
-				ev := Event{Type: EvKeyDown, Key: k}
-				if k < 127 {
-					ev.Char = rune(k)
-					if e.Keysym.Mod&sdl.KMOD_SHIFT != 0 && k >= 'a' && k <= 'z' {
-						ev.Char -= 32
-					}
-				}
-				fn(ev)
-			} else {
-				fn(Event{Type: EvKeyUp, Key: k})
+			if ev.Type == EvKeyDown && ev.Key == KeyEnter && e.Keysym.Mod&sdl.KMOD_ALT != 0 {
+				p.ToggleFullscreen()
+				continue
 			}
+			fn(ev)
 		case *sdl.MouseButtonEvent:
 			var k Key
 			switch e.Button {
