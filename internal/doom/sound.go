@@ -28,7 +28,7 @@ type channel struct {
 }
 
 type sounds struct {
-	p        *platform.Platform
+	p        platform.Platform
 	arch     *wad.Archive
 	loaded   map[string]bool
 	chans    [soundChannels]channel
@@ -38,7 +38,7 @@ type sounds struct {
 	musicErr bool
 }
 
-func newSounds(p *platform.Platform, a *wad.Archive) *sounds {
+func newSounds(p platform.Platform, a *wad.Archive) *sounds {
 	return &sounds{p: p, arch: a, loaded: map[string]bool{}}
 }
 

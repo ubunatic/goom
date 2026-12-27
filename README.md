@@ -193,7 +193,10 @@ the Makefile passes a linker flag that silences it.
 | `internal/mapinfo` | UMAPINFO parser |
 | `internal/ext/kube` | k8s_doom: pods become monsters |
 | `internal/netgame` | LAN multiplayer: lobby, WAD transfer, lockstep over UDP |
-| `internal/platform` | SDL2 window, input and audio |
+| `internal/platform` | backend interface, keys and events (pure Go) |
+| `internal/platform/sdlwin` | SDL2 window, input and audio |
+| `internal/platform/headless` | no window, audio mixed in Go; needs no C compiler |
+| `engine` | headless goom for embedding in loom-doom (`cmd/goom-loom`) |
 | `internal/doom` | front end: game loop, menu, status bar, automap, intermission |
 
 ## DOOM1.WAD

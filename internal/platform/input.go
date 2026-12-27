@@ -1,7 +1,5 @@
 package platform
 
-import "github.com/veandco/go-sdl2/sdl"
-
 // Key is a key or mouse button. Printable keys are lower case ASCII.
 type Key int
 
@@ -55,17 +53,53 @@ type Event struct {
 	DX, DY int  // mouse motion
 }
 
-var keyMap = map[sdl.Keycode]Key{
-	sdl.K_UP: KeyUp, sdl.K_DOWN: KeyDown, sdl.K_LEFT: KeyLeft, sdl.K_RIGHT: KeyRight,
-	sdl.K_RETURN: KeyEnter, sdl.K_KP_ENTER: KeyEnter, sdl.K_ESCAPE: KeyEscape, sdl.K_TAB: KeyTab,
-	sdl.K_BACKSPACE: KeyBackspace, sdl.K_LSHIFT: KeyShift, sdl.K_RSHIFT: KeyShift,
-	sdl.K_LCTRL: KeyCtrl, sdl.K_RCTRL: KeyCtrl, sdl.K_LALT: KeyAlt, sdl.K_RALT: KeyAlt,
-	sdl.K_LGUI: KeyCtrl, sdl.K_PAUSE: KeyPause,
-	sdl.K_F1: KeyF1, sdl.K_F2: KeyF2, sdl.K_F3: KeyF3, sdl.K_F4: KeyF4, sdl.K_F5: KeyF5, sdl.K_F6: KeyF6,
-	sdl.K_F7: KeyF7, sdl.K_F8: KeyF8, sdl.K_F9: KeyF9, sdl.K_F10: KeyF10, sdl.K_F11: KeyF11, sdl.K_F12: KeyF12,
+// Gamepad buttons are keys; triggers count as pressed half way.
+const (
+	KeyPadA Key = iota + 0x200
+	KeyPadB
+	KeyPadX
+	KeyPadY
+	KeyPadBack
+	KeyPadStart
+	KeyPadLB
+	KeyPadRB
+	KeyPadLT
+	KeyPadRT
+	KeyPadLStick
+	KeyPadRStick
+	KeyPadUp
+	KeyPadDown
+	KeyPadLeft
+	KeyPadRight
+)
+
+// Pad holds the sticks, -1..1 without dead zone. Y points down.
+type Pad struct {
+	LX, LY, RX, RY float64
 }
 
-func translateKey(k sdl.Keycode) Key {
+// SDL2 key codes and modifiers, spelled out to stay free of cgo.
+const (
+	scancodeMask = 1 << 30
+	kmodShift    = 0x0003
+)
+
+var keyMap = func() map[uint32]Key {
+	m := map[uint32]Key{13: KeyEnter, 27: KeyEscape, 9: KeyTab, 8: KeyBackspace}
+	for scancode, k := range map[uint32]Key{
+		82: KeyUp, 81: KeyDown, 80: KeyLeft, 79: KeyRight, 88: KeyEnter, // keypad
+		225: KeyShift, 229: KeyShift, 224: KeyCtrl, 228: KeyCtrl, 227: KeyCtrl,
+		226: KeyAlt, 230: KeyAlt, 72: KeyPause,
+	} {
+		m[scancode|scancodeMask] = k
+	}
+	for i := range 12 {
+		m[uint32(58+i)|scancodeMask] = KeyF1 + Key(i)
+	}
+	return m
+}()
+
+func translateKey(k uint32) Key {
 	if m, ok := keyMap[k]; ok {
 		return m
 	}
@@ -77,7 +111,7 @@ func translateKey(k sdl.Keycode) Key {
 
 // KeyEvent translates an SDL2 key press or release, ok is false for keys the
 // game does not know.
-func KeyEvent(sym sdl.Keycode, mod sdl.Keymod, down bool) (ev Event, ok bool) {
+func KeyEvent(sym uint32, mod uint16, down bool) (ev Event, ok bool) {
 	k := translateKey(sym)
 	if k == KeyNone {
 		return ev, false
@@ -88,84 +122,9 @@ func KeyEvent(sym sdl.Keycode, mod sdl.Keymod, down bool) (ev Event, ok bool) {
 	ev = Event{Type: EvKeyDown, Key: k}
 	if k < 127 {
 		ev.Char = rune(k)
-		if mod&sdl.KMOD_SHIFT != 0 && k >= 'a' && k <= 'z' {
+		if mod&kmodShift != 0 && k >= 'a' && k <= 'z' {
 			ev.Char -= 32
 		}
 	}
 	return ev, true
-}
-
-func (p *Platform) PollEvents(fn func(Event)) {
-	if p.host != nil {
-		p.host.Events(fn)
-		return
-	}
-	for e := sdl.PollEvent(); e != nil; e = sdl.PollEvent() {
-		switch e := e.(type) {
-		case *sdl.QuitEvent:
-			fn(Event{Type: EvQuit})
-		case *sdl.KeyboardEvent:
-			ev, ok := KeyEvent(e.Keysym.Sym, sdl.Keymod(e.Keysym.Mod), e.Type == sdl.KEYDOWN)
-			if !ok {
-				continue
-			}
-			if ev.Type == EvKeyDown && ev.Key == KeyEnter && e.Keysym.Mod&sdl.KMOD_ALT != 0 {
-				p.ToggleFullscreen()
-				continue
-			}
-			fn(ev)
-		case *sdl.MouseButtonEvent:
-			var k Key
-			switch e.Button {
-			case sdl.BUTTON_LEFT:
-				k = KeyMouse1
-			case sdl.BUTTON_RIGHT:
-				k = KeyMouse2
-			case sdl.BUTTON_MIDDLE:
-				k = KeyMouse3
-			default:
-				continue
-			}
-			t := EvKeyUp
-			if e.Type == sdl.MOUSEBUTTONDOWN {
-				t = EvKeyDown
-			}
-			fn(Event{Type: t, Key: k})
-		case *sdl.MouseWheelEvent:
-			k := KeyWheelUp
-			if e.Y < 0 {
-				k = KeyWheelDown
-			} else if e.Y == 0 {
-				continue
-			}
-			fn(Event{Type: EvKeyDown, Key: k})
-		case *sdl.MouseMotionEvent:
-			if p.grab {
-				fn(Event{Type: EvMouseMove, DX: int(e.XRel), DY: int(e.YRel)})
-			}
-		case *sdl.ControllerDeviceEvent:
-			switch e.Type {
-			case sdl.CONTROLLERDEVICEADDED:
-				p.pads.add(int(e.Which))
-			case sdl.CONTROLLERDEVICEREMOVED:
-				p.pads.remove(e.Which)
-			}
-		case *sdl.ControllerButtonEvent:
-			k, ok := padButtons[e.Button]
-			if !ok {
-				continue
-			}
-			t := EvKeyUp
-			if e.Type == sdl.CONTROLLERBUTTONDOWN {
-				t = EvKeyDown
-			}
-			fn(Event{Type: t, Key: k})
-		case *sdl.ControllerAxisEvent:
-			p.pads.axis(e, fn)
-		case *sdl.WindowEvent:
-			if e.Event == sdl.WINDOWEVENT_FOCUS_LOST {
-				fn(Event{Type: EvFocusLost})
-			}
-		}
-	}
 }

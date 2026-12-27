@@ -14,6 +14,7 @@ import (
 	"github.com/ubunatic/goom/internal/doom"
 	"github.com/ubunatic/goom/internal/ext/kube"
 	"github.com/ubunatic/goom/internal/netgame"
+	"github.com/ubunatic/goom/internal/platform/sdlwin"
 )
 
 var iwadCandidates = []string{"DOOM2.WAD", "DOOM.WAD", "DOOM1.WAD"}
@@ -99,7 +100,7 @@ func main() {
 	flag.Parse()
 
 	if err := start(*iwad, *files, *warp, *skill, doom.Options{
-		Scale: *scale, WindowScale: *window, Fullscreen: *fullscreen, Aspect: parseAspect(*aspect),
+		Platform: sdlwin.New, Scale: *scale, WindowScale: *window, Fullscreen: *fullscreen, Aspect: parseAspect(*aspect),
 		NoMonsters: *noMonsters, Fast: *fast, Respawn: *respawn,
 		NoSound: *noSound, NoMusic: *noMusic, SoundFont: *soundFont, AlwaysRun: *run,
 		ShotPath: *shot, ShotTics: *shotTics, Keys: *keys,

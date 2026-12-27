@@ -1,4 +1,4 @@
-package main
+package engine
 
 import (
 	"encoding/binary"
@@ -8,8 +8,6 @@ import (
 	"syscall"
 	"time"
 	"unsafe"
-
-	"github.com/veandco/go-sdl2/sdl"
 
 	"github.com/ubunatic/goom/internal/doom"
 	"github.com/ubunatic/goom/internal/game"
@@ -109,24 +107,31 @@ func (h *host) Events(fn func(platform.Event)) {
 	atomic.StoreUint32(tailPtr, tail)
 }
 
+// SDL2 event types and mouse buttons of the input ring.
+const (
+	sdlKeyDown, sdlKeyUp                                           = 0x300, 0x301
+	sdlMouseMotion, sdlMouseButtonDown, sdlMouseButtonUp, sdlWheel = 0x400, 0x401, 0x402, 0x403
+	sdlButtonLeft, sdlButtonMiddle, sdlButtonRight                 = 1, 2, 3
+)
+
 // translate reads an SDL2 event. Text input events are not needed, the game
 // takes characters from the key presses.
 func translate(b []byte) (platform.Event, bool) {
 	le := binary.LittleEndian
 	switch t := le.Uint32(b); t {
-	case sdl.KEYDOWN, sdl.KEYUP:
-		return platform.KeyEvent(sdl.Keycode(le.Uint32(b[20:])), sdl.Keymod(le.Uint16(b[24:])), t == sdl.KEYDOWN)
-	case sdl.MOUSEMOTION:
+	case sdlKeyDown, sdlKeyUp:
+		return platform.KeyEvent(le.Uint32(b[20:]), le.Uint16(b[24:]), t == sdlKeyDown)
+	case sdlMouseMotion:
 		return platform.Event{Type: platform.EvMouseMove, DX: int(int32(le.Uint32(b[28:]))), DY: int(int32(le.Uint32(b[32:])))}, true
-	case sdl.MOUSEBUTTONDOWN, sdl.MOUSEBUTTONUP:
-		key, ok := map[byte]platform.Key{sdl.BUTTON_LEFT: platform.KeyMouse1,
-			sdl.BUTTON_RIGHT: platform.KeyMouse2, sdl.BUTTON_MIDDLE: platform.KeyMouse3}[b[16]]
+	case sdlMouseButtonDown, sdlMouseButtonUp:
+		key, ok := map[byte]platform.Key{sdlButtonLeft: platform.KeyMouse1,
+			sdlButtonRight: platform.KeyMouse2, sdlButtonMiddle: platform.KeyMouse3}[b[16]]
 		ev := platform.Event{Type: platform.EvKeyUp, Key: key}
-		if t == sdl.MOUSEBUTTONDOWN {
+		if t == sdlMouseButtonDown {
 			ev.Type = platform.EvKeyDown
 		}
 		return ev, ok
-	case sdl.MOUSEWHEEL:
+	case sdlWheel:
 		y := int32(le.Uint32(b[20:]))
 		key := platform.KeyWheelUp
 		if y < 0 {

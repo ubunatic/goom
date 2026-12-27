@@ -36,7 +36,8 @@ type Options struct {
 	ShotTics    int
 	Keys        string // scripted key presses for ShotPath, "tic:key,..."
 
-	Host platform.Host // embedding program instead of a window
+	Host     platform.Host // embedding program instead of a window
+	Platform platform.Open // backend, such as sdlwin.New
 
 	Net         *netgame.Session // set for a net game
 	NetSettings netgame.Settings
@@ -58,7 +59,7 @@ type Game struct {
 	arch  *wad.Archive
 	gfx   *gfx.Data
 	mode  game.GameMode
-	plat  *platform.Platform
+	plat  platform.Platform
 	r     *render.Renderer
 	v     *video
 	snd   *sounds
@@ -119,7 +120,7 @@ func New(opts Options) (*Game, error) {
 	if opts.ShotPath == "" { // scripted runs use the defaults
 		set = loadSettings(settingsPath())
 	}
-	plat, err := platform.New(platform.Config{Host: opts.Host, Title: "goom", Width: w, Height: h, Scale: opts.WindowScale,
+	plat, err := opts.Platform(platform.Config{Host: opts.Host, Title: "goom", Width: w, Height: h, Scale: opts.WindowScale,
 		Fullscreen: opts.Fullscreen || set.Fullscreen, NoSound: opts.NoSound, NoMusic: opts.NoMusic, SoundFont: opts.SoundFont})
 	if err != nil {
 		return nil, err

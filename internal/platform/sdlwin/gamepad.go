@@ -1,45 +1,24 @@
-package platform
+package sdlwin
 
-import "github.com/veandco/go-sdl2/sdl"
+import (
+	"github.com/veandco/go-sdl2/sdl"
 
-// Gamepad buttons are keys; triggers count as pressed half way.
-const (
-	KeyPadA Key = iota + 0x200
-	KeyPadB
-	KeyPadX
-	KeyPadY
-	KeyPadBack
-	KeyPadStart
-	KeyPadLB
-	KeyPadRB
-	KeyPadLT
-	KeyPadRT
-	KeyPadLStick
-	KeyPadRStick
-	KeyPadUp
-	KeyPadDown
-	KeyPadLeft
-	KeyPadRight
+	"github.com/ubunatic/goom/internal/platform"
 )
-
-// Pad holds the sticks, -1..1 without dead zone. Y points down.
-type Pad struct {
-	LX, LY, RX, RY float64
-}
 
 const (
 	padDeadZone      = 0.18
 	padTriggerThresh = 16384
 )
 
-var padButtons = map[uint8]Key{
-	sdl.CONTROLLER_BUTTON_A: KeyPadA, sdl.CONTROLLER_BUTTON_B: KeyPadB,
-	sdl.CONTROLLER_BUTTON_X: KeyPadX, sdl.CONTROLLER_BUTTON_Y: KeyPadY,
-	sdl.CONTROLLER_BUTTON_BACK: KeyPadBack, sdl.CONTROLLER_BUTTON_START: KeyPadStart,
-	sdl.CONTROLLER_BUTTON_LEFTSHOULDER: KeyPadLB, sdl.CONTROLLER_BUTTON_RIGHTSHOULDER: KeyPadRB,
-	sdl.CONTROLLER_BUTTON_LEFTSTICK: KeyPadLStick, sdl.CONTROLLER_BUTTON_RIGHTSTICK: KeyPadRStick,
-	sdl.CONTROLLER_BUTTON_DPAD_UP: KeyPadUp, sdl.CONTROLLER_BUTTON_DPAD_DOWN: KeyPadDown,
-	sdl.CONTROLLER_BUTTON_DPAD_LEFT: KeyPadLeft, sdl.CONTROLLER_BUTTON_DPAD_RIGHT: KeyPadRight,
+var padButtons = map[uint8]platform.Key{
+	sdl.CONTROLLER_BUTTON_A: platform.KeyPadA, sdl.CONTROLLER_BUTTON_B: platform.KeyPadB,
+	sdl.CONTROLLER_BUTTON_X: platform.KeyPadX, sdl.CONTROLLER_BUTTON_Y: platform.KeyPadY,
+	sdl.CONTROLLER_BUTTON_BACK: platform.KeyPadBack, sdl.CONTROLLER_BUTTON_START: platform.KeyPadStart,
+	sdl.CONTROLLER_BUTTON_LEFTSHOULDER: platform.KeyPadLB, sdl.CONTROLLER_BUTTON_RIGHTSHOULDER: platform.KeyPadRB,
+	sdl.CONTROLLER_BUTTON_LEFTSTICK: platform.KeyPadLStick, sdl.CONTROLLER_BUTTON_RIGHTSTICK: platform.KeyPadRStick,
+	sdl.CONTROLLER_BUTTON_DPAD_UP: platform.KeyPadUp, sdl.CONTROLLER_BUTTON_DPAD_DOWN: platform.KeyPadDown,
+	sdl.CONTROLLER_BUTTON_DPAD_LEFT: platform.KeyPadLeft, sdl.CONTROLLER_BUTTON_DPAD_RIGHT: platform.KeyPadRight,
 }
 
 type gamepads struct {
@@ -84,25 +63,25 @@ func (g *gamepads) closeAll() {
 }
 
 // axis turns trigger motion into key events.
-func (g *gamepads) axis(e *sdl.ControllerAxisEvent, fn func(Event)) {
+func (g *gamepads) axis(e *sdl.ControllerAxisEvent, fn func(platform.Event)) {
 	a := g.axes[e.Which]
 	if a == nil || int(e.Axis) >= len(a) {
 		return
 	}
 	a[e.Axis] = e.Value
 	if e.Axis == sdl.CONTROLLER_AXIS_TRIGGERLEFT || e.Axis == sdl.CONTROLLER_AXIS_TRIGGERRIGHT {
-		i, k := 0, KeyPadLT
+		i, k := 0, platform.KeyPadLT
 		if e.Axis == sdl.CONTROLLER_AXIS_TRIGGERRIGHT {
-			i, k = 1, KeyPadRT
+			i, k = 1, platform.KeyPadRT
 		}
 		down := e.Value > padTriggerThresh
 		t := g.triggers[e.Which]
 		if down != t[i] {
 			t[i] = down
 			if down {
-				fn(Event{Type: EvKeyDown, Key: k})
+				fn(platform.Event{Type: platform.EvKeyDown, Key: k})
 			} else {
-				fn(Event{Type: EvKeyUp, Key: k})
+				fn(platform.Event{Type: platform.EvKeyUp, Key: k})
 			}
 		}
 	}
@@ -119,9 +98,9 @@ func deadZone(v int16) float64 {
 	return 0
 }
 
-// Pad combines all gamepads.
-func (p *Platform) Pad() Pad {
-	var pad Pad
+// platform.Pad combines all gamepads.
+func (p *Platform) Pad() platform.Pad {
+	var pad platform.Pad
 	for _, a := range p.pads.axes {
 		pad.LX += deadZone(a[sdl.CONTROLLER_AXIS_LEFTX])
 		pad.LY += deadZone(a[sdl.CONTROLLER_AXIS_LEFTY])
