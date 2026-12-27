@@ -5,11 +5,11 @@ import (
 	"os"
 	"strings"
 
-	. "github.com/tinogoehlert/goom/internal/fixed"
-	"github.com/tinogoehlert/goom/internal/game"
-	"github.com/tinogoehlert/goom/internal/music"
-	"github.com/tinogoehlert/goom/internal/platform"
-	"github.com/tinogoehlert/goom/internal/wad"
+	. "github.com/ubunatic/goom/internal/fixed"
+	"github.com/ubunatic/goom/internal/game"
+	"github.com/ubunatic/goom/internal/music"
+	"github.com/ubunatic/goom/internal/platform"
+	"github.com/ubunatic/goom/internal/wad"
 )
 
 const (

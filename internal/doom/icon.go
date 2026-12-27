@@ -3,7 +3,7 @@ package doom
 import (
 	"image"
 
-	"github.com/tinogoehlert/goom/internal/gfx"
+	"github.com/ubunatic/goom/internal/gfx"
 )
 
 const iconSize = 256

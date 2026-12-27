@@ -1,7 +1,7 @@
 package game
 
 import (
-	. "github.com/tinogoehlert/goom/internal/fixed"
+	. "github.com/ubunatic/goom/internal/fixed"
 )
 
 const bonusAdd = 6

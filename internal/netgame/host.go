@@ -5,7 +5,7 @@ import (
 	"net"
 	"time"
 
-	"github.com/tinogoehlert/goom/internal/game"
+	"github.com/ubunatic/goom/internal/game"
 )
 
 func (s *Session) peerBySlot(slot int) *peer {

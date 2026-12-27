@@ -11,9 +11,9 @@ import (
 
 	"github.com/veandco/go-sdl2/sdl"
 
-	"github.com/tinogoehlert/goom/internal/doom"
-	"github.com/tinogoehlert/goom/internal/game"
-	"github.com/tinogoehlert/goom/internal/platform"
+	"github.com/ubunatic/goom/internal/doom"
+	"github.com/ubunatic/goom/internal/game"
+	"github.com/ubunatic/goom/internal/platform"
 )
 
 // Layout shared with loom-doom (loom-games internal/doom/shm.go).

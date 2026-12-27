@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/tinogoehlert/goom/internal/wad"
+	"github.com/ubunatic/goom/internal/wad"
 )
 
 type Palette [256][3]byte

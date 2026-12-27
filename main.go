@@ -11,9 +11,9 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/tinogoehlert/goom/internal/doom"
-	"github.com/tinogoehlert/goom/internal/ext/kube"
-	"github.com/tinogoehlert/goom/internal/netgame"
+	"github.com/ubunatic/goom/internal/doom"
+	"github.com/ubunatic/goom/internal/ext/kube"
+	"github.com/ubunatic/goom/internal/netgame"
 )
 
 var iwadCandidates = []string{"DOOM2.WAD", "DOOM.WAD", "DOOM1.WAD"}

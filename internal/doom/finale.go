@@ -3,7 +3,7 @@ package doom
 import (
 	"strings"
 
-	"github.com/tinogoehlert/goom/internal/game"
+	"github.com/ubunatic/goom/internal/game"
 )
 
 // Own story texts, not the original prose.

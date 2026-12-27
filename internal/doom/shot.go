@@ -8,7 +8,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/tinogoehlert/goom/internal/platform"
+	"github.com/ubunatic/goom/internal/platform"
 )
 
 func (g *Game) screenshot(name string, pal int) error {

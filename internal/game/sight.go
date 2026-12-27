@@ -1,7 +1,7 @@
 package game
 
 import (
-	. "github.com/tinogoehlert/goom/internal/fixed"
+	. "github.com/ubunatic/goom/internal/fixed"
 )
 
 // divlineSide returns 0 (front), 1 (back) or 2 (on the line).

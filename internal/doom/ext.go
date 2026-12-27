@@ -1,8 +1,8 @@
 package doom
 
 import (
-	"github.com/tinogoehlert/goom/internal/fixed"
-	"github.com/tinogoehlert/goom/internal/game"
+	"github.com/ubunatic/goom/internal/fixed"
+	"github.com/ubunatic/goom/internal/game"
 )
 
 // Extension adds outside behavior such as k8s_doom. It may only change the

@@ -6,7 +6,7 @@ import (
 
 	"github.com/veandco/go-sdl2/sdl"
 
-	"github.com/tinogoehlert/goom/internal/platform"
+	"github.com/ubunatic/goom/internal/platform"
 )
 
 func event(typ uint32, fields map[int]uint32) []byte {

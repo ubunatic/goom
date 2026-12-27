@@ -9,9 +9,9 @@ import (
 	"io"
 	"time"
 
-	. "github.com/tinogoehlert/goom/internal/fixed"
-	"github.com/tinogoehlert/goom/internal/gfx"
-	"github.com/tinogoehlert/goom/internal/wad"
+	. "github.com/ubunatic/goom/internal/fixed"
+	"github.com/ubunatic/goom/internal/gfx"
+	"github.com/ubunatic/goom/internal/wad"
 )
 
 // A save holds the mutable level state on top of the WAD's map data, so it

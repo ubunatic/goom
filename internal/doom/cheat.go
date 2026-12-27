@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/tinogoehlert/goom/internal/game"
+	"github.com/ubunatic/goom/internal/game"
 )
 
 func (g *Game) checkCheat(c byte) bool {

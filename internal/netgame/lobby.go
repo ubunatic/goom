@@ -13,7 +13,7 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/tinogoehlert/goom/internal/game"
+	"github.com/ubunatic/goom/internal/game"
 )
 
 type FileInfo struct {

@@ -1,8 +1,8 @@
 package doom
 
 import (
-	"github.com/tinogoehlert/goom/internal/game"
-	"github.com/tinogoehlert/goom/internal/render"
+	"github.com/ubunatic/goom/internal/game"
+	"github.com/ubunatic/goom/internal/render"
 )
 
 // Supported widths in virtual pixels: 4:3 up to 21:9.

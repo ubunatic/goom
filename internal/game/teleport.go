@@ -1,6 +1,6 @@
 package game
 
-import . "github.com/tinogoehlert/goom/internal/fixed"
+import . "github.com/ubunatic/goom/internal/fixed"
 
 func (w *World) teleport(l *Line, side int, thing *Mobj) bool {
 	if thing.Flags&MFMissile != 0 || side == 1 {

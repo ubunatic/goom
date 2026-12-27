@@ -13,7 +13,7 @@ import (
 	"strconv"
 	"syscall"
 
-	"github.com/tinogoehlert/goom/internal/doom"
+	"github.com/ubunatic/goom/internal/doom"
 )
 
 func findIWAD() (string, error) {

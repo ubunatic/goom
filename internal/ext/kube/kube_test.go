@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/tinogoehlert/goom/internal/game"
-	"github.com/tinogoehlert/goom/internal/gfx"
-	"github.com/tinogoehlert/goom/internal/wad"
+	"github.com/ubunatic/goom/internal/game"
+	"github.com/ubunatic/goom/internal/gfx"
+	"github.com/ubunatic/goom/internal/wad"
 )
 
 type fakeCluster struct {

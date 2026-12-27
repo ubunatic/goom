@@ -3,8 +3,8 @@ package doom
 import (
 	"math"
 
-	"github.com/tinogoehlert/goom/internal/game"
-	"github.com/tinogoehlert/goom/internal/platform"
+	"github.com/ubunatic/goom/internal/game"
+	"github.com/ubunatic/goom/internal/platform"
 )
 
 func isPadKey(k platform.Key) bool { return k >= platform.KeyPadA && k <= platform.KeyPadRight }

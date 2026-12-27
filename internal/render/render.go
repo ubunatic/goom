@@ -2,9 +2,9 @@
 package render
 
 import (
-	. "github.com/tinogoehlert/goom/internal/fixed"
-	"github.com/tinogoehlert/goom/internal/game"
-	"github.com/tinogoehlert/goom/internal/gfx"
+	. "github.com/ubunatic/goom/internal/fixed"
+	"github.com/ubunatic/goom/internal/game"
+	"github.com/ubunatic/goom/internal/gfx"
 )
 
 // Lighting constants.

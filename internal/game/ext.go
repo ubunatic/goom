@@ -1,6 +1,6 @@
 package game
 
-import . "github.com/tinogoehlert/goom/internal/fixed"
+import . "github.com/ubunatic/goom/internal/fixed"
 
 // Hooks notify extensions about tagged things. Extensions may only change
 // the world between tics to keep the simulation deterministic.

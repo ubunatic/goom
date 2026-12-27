@@ -1,6 +1,6 @@
 package doom
 
-import "github.com/tinogoehlert/goom/internal/game"
+import "github.com/ubunatic/goom/internal/game"
 
 // Status is a snapshot of the game for an embedding program.
 type Status struct {

@@ -8,9 +8,9 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/tinogoehlert/goom/internal/game"
-	"github.com/tinogoehlert/goom/internal/gfx"
-	"github.com/tinogoehlert/goom/internal/wad"
+	"github.com/ubunatic/goom/internal/game"
+	"github.com/ubunatic/goom/internal/gfx"
+	"github.com/ubunatic/goom/internal/wad"
 )
 
 func TestScreens(t *testing.T) {

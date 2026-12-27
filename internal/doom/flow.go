@@ -3,8 +3,8 @@ package doom
 import (
 	"fmt"
 
-	"github.com/tinogoehlert/goom/internal/game"
-	"github.com/tinogoehlert/goom/internal/platform"
+	"github.com/ubunatic/goom/internal/game"
+	"github.com/ubunatic/goom/internal/platform"
 )
 
 func (g *Game) mapExists(ep, m int) bool {

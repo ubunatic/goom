@@ -8,10 +8,10 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/tinogoehlert/goom/internal/game"
-	"github.com/tinogoehlert/goom/internal/gfx"
-	"github.com/tinogoehlert/goom/internal/mapinfo"
-	"github.com/tinogoehlert/goom/internal/wad"
+	"github.com/ubunatic/goom/internal/game"
+	"github.com/ubunatic/goom/internal/gfx"
+	"github.com/ubunatic/goom/internal/mapinfo"
+	"github.com/ubunatic/goom/internal/wad"
 )
 
 // testGame is a Game without a window, enough for the level flow.

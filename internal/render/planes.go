@@ -1,7 +1,7 @@
 package render
 
 import (
-	. "github.com/tinogoehlert/goom/internal/fixed"
+	. "github.com/ubunatic/goom/internal/fixed"
 )
 
 const planeUnset = 0xffff

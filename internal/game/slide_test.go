@@ -6,9 +6,9 @@ import (
 	"path/filepath"
 	"testing"
 
-	. "github.com/tinogoehlert/goom/internal/fixed"
-	"github.com/tinogoehlert/goom/internal/gfx"
-	"github.com/tinogoehlert/goom/internal/wad"
+	. "github.com/ubunatic/goom/internal/fixed"
+	"github.com/ubunatic/goom/internal/gfx"
+	"github.com/ubunatic/goom/internal/wad"
 )
 
 // TestWallSlide runs into every long angled wall of E1 at several angles.

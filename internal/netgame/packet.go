@@ -6,7 +6,7 @@ import (
 	"encoding/binary"
 	"errors"
 
-	"github.com/tinogoehlert/goom/internal/game"
+	"github.com/ubunatic/goom/internal/game"
 )
 
 // DefaultPort is used for TCP and UDP.

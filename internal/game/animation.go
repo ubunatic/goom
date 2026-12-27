@@ -1,6 +1,6 @@
 package game
 
-import . "github.com/tinogoehlert/goom/internal/fixed"
+import . "github.com/ubunatic/goom/internal/fixed"
 
 type anim struct {
 	texture bool

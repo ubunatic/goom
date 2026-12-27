@@ -1,6 +1,6 @@
 package game
 
-import . "github.com/tinogoehlert/goom/internal/fixed"
+import . "github.com/ubunatic/goom/internal/fixed"
 
 // interpState holds the previous tic and, while drawing, the real values.
 type interpState struct {

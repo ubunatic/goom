@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/tinogoehlert/goom/internal/wad"
+	"github.com/ubunatic/goom/internal/wad"
 )
 
 func TestConvertAll(t *testing.T) {

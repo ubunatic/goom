@@ -6,8 +6,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/tinogoehlert/goom/internal/game"
-	"github.com/tinogoehlert/goom/internal/mapinfo"
+	"github.com/ubunatic/goom/internal/game"
+	"github.com/ubunatic/goom/internal/mapinfo"
 )
 
 // mapRef names a map; the zero value means none.

@@ -5,7 +5,7 @@ import (
 	"strconv"
 	"strings"
 
-	. "github.com/tinogoehlert/goom/internal/fixed"
+	. "github.com/ubunatic/goom/internal/fixed"
 )
 
 // Pars are par times in seconds by [episode, map]; Doom II uses episode 0.

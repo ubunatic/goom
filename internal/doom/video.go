@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/tinogoehlert/goom/internal/fixed"
-	"github.com/tinogoehlert/goom/internal/gfx"
+	"github.com/ubunatic/goom/internal/fixed"
+	"github.com/ubunatic/goom/internal/gfx"
 )
 
 // video draws 2D graphics in virtual 320x200 coordinates, centered on

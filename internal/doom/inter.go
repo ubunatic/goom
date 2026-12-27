@@ -3,7 +3,7 @@ package doom
 import (
 	"fmt"
 
-	"github.com/tinogoehlert/goom/internal/game"
+	"github.com/ubunatic/goom/internal/game"
 )
 
 var parTimes = [4][9]int{

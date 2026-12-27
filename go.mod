@@ -1,4 +1,4 @@
-module github.com/tinogoehlert/goom
+module github.com/ubunatic/goom
 
 go 1.23
 

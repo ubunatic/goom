@@ -6,14 +6,14 @@ import (
 	"os"
 	"time"
 
-	"github.com/tinogoehlert/goom/internal/fixed"
-	"github.com/tinogoehlert/goom/internal/game"
-	"github.com/tinogoehlert/goom/internal/gfx"
-	"github.com/tinogoehlert/goom/internal/mapinfo"
-	"github.com/tinogoehlert/goom/internal/netgame"
-	"github.com/tinogoehlert/goom/internal/platform"
-	"github.com/tinogoehlert/goom/internal/render"
-	"github.com/tinogoehlert/goom/internal/wad"
+	"github.com/ubunatic/goom/internal/fixed"
+	"github.com/ubunatic/goom/internal/game"
+	"github.com/ubunatic/goom/internal/gfx"
+	"github.com/ubunatic/goom/internal/mapinfo"
+	"github.com/ubunatic/goom/internal/netgame"
+	"github.com/ubunatic/goom/internal/platform"
+	"github.com/ubunatic/goom/internal/render"
+	"github.com/ubunatic/goom/internal/wad"
 )
 
 type Options struct {

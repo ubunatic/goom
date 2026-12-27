@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"strings"
 
-	. "github.com/tinogoehlert/goom/internal/fixed"
+	. "github.com/ubunatic/goom/internal/fixed"
 )
 
 // Frame flags.
