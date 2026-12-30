@@ -38,6 +38,7 @@ type Options struct {
 
 	Host     platform.Host // embedding program instead of a window
 	Platform platform.Open // backend, such as sdlwin.New
+	FullView bool          // render full 200px view without drawing STBAR; expose face patch via Status
 
 	Net         *netgame.Session // set for a net game
 	NetSettings netgame.Settings
@@ -74,6 +75,9 @@ type Game struct {
 	episode    int
 	mapNum     int
 	skill      int
+	hasFace    bool
+	faceName   string
+	faceRGBA   [32 * 32 * 4]byte
 	inter      *intermission
 	fin        *finale
 	finNext    mapRef // map after the intermission or finale
@@ -131,7 +135,7 @@ func New(opts Options) (*Game, error) {
 		plat.SetIcon(icon)
 	}
 	gm.r = render.New(w, h, g)
-	gm.r.SetViewSize(32 * gm.r.Scale())
+	gm.r.SetViewSize(gm.barHeight(gm.r.Scale()))
 	gm.v = newVideo(gm.r.Screen, w, h, g)
 	gm.snd = newSounds(plat, arch)
 	gm.stbar = newStatusBar(gm.v, gm.borderFlat())
@@ -327,7 +331,9 @@ func (g *Game) drawFrame(frac fixed.Fixed) {
 			g.drawAimLabel()
 		}
 		restore()
-		g.stbar.draw(g.world)
+		if !g.opts.FullView || g.am.active {
+			g.stbar.draw(g.world)
+		}
 		g.stbar.drawMessage()
 		if g.paused {
 			g.v.named(126, 4, "M_PAUSE")
@@ -339,7 +345,9 @@ func (g *Game) drawFrame(frac fixed.Fixed) {
 		g.fin.draw()
 	}
 	g.menu.draw()
-	g.plat.Present(g.r.Screen, gammaCorrect((*[256][3]byte)(&g.gfx.Palettes[pal]), g.settings.Gamma))
+	activePal := gammaCorrect((*[256][3]byte)(&g.gfx.Palettes[pal]), g.settings.Gamma)
+	g.updateFaceCapture(activePal)
+	g.plat.Present(g.r.Screen, activePal)
 	if g.shotReq {
 		g.shotReq = false
 		name := fmt.Sprintf("goom%03d.png", g.tics%1000)

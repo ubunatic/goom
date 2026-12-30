@@ -59,6 +59,7 @@ func Run(args []string) error {
 	}
 	defer h.close()
 	g, err := doom.New(doom.Options{Platform: headless.New, Files: []string{*iwad}, Scale: 1, Host: h, NoSound: *noSound, SoundFont: *soundFont,
+		FullView: os.Getenv("LOOM_DOOM_NATIVE_HUD") == "1",
 		Episode: 1, Map: *mapNum, Skill: min(max(*skill, 1), 5) - 1})
 	if err != nil {
 		return err

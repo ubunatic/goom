@@ -33,7 +33,7 @@ func (g *Game) fitScreen() error {
 		return err
 	}
 	g.r = render.New(w, h, g.gfx)
-	g.r.SetViewSize(32 * s)
+	g.r.SetViewSize(g.barHeight(s))
 	if g.world != nil {
 		g.r.SetLevel(g.world)
 	}

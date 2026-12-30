@@ -22,13 +22,16 @@ const (
 	headerSize    = 64
 	pixelSize     = width * height * 4
 	statsSize     = 64
-	frameSize     = headerSize + pixelSize + statsSize
+	faceSize      = doom.FaceWidth * doom.FaceHeight * 4
+	frameSize     = headerSize + pixelSize + statsSize + faceSize
 
 	ringCapacity  = 256
 	ringEventSize = 56
 	ringSize      = 64 + ringCapacity*ringEventSize + 64
 
 	statsKnown, statsPlaying, statsMenu, statsBar = 1, 2, 4, 8
+	statsFullView, statsFace                      = 16, 32
+	statsAutomap                                  = 64
 )
 
 // host connects the game to loom-doom's shared memory.
@@ -178,7 +181,7 @@ func (h *host) publish(rgba []byte) {
 }
 
 func (h *host) putStats(b []byte) {
-	clear(b[:statsSize])
+	clear(b[:statsSize+faceSize])
 	if h.status == nil {
 		return
 	}
@@ -187,9 +190,22 @@ func (h *host) putStats(b []byte) {
 	if s.Menu {
 		flags |= statsMenu
 	}
+	if s.Automap {
+		flags |= statsAutomap
+	}
+	if s.FullView {
+		flags |= statsFullView
+	}
+	if s.HasFace && s.FaceRGBA != nil {
+		flags |= statsFace
+		copy(b[statsSize:], s.FaceRGBA[:])
+	}
 	le := binary.LittleEndian
 	if p := s.Player; s.Playing && p != nil {
-		flags |= statsPlaying | statsBar
+		flags |= statsPlaying
+		if !s.FullView || s.Automap {
+			flags |= statsBar
+		}
 		values := []int{p.Health, p.ArmorPoints, int(p.ReadyWeapon)}
 		for i := range game.NumAmmo {
 			values = append(values, p.Ammo[i])

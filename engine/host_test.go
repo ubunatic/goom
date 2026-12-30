@@ -6,6 +6,8 @@ import (
 
 	"github.com/veandco/go-sdl2/sdl"
 
+	"github.com/ubunatic/goom/internal/doom"
+	"github.com/ubunatic/goom/internal/game"
 	"github.com/ubunatic/goom/internal/platform"
 )
 
@@ -35,5 +37,34 @@ func TestTranslate(t *testing.T) {
 		if got, ok := translate(tc.raw); ok != tc.ok || ok && got != tc.want {
 			t.Errorf("%s: got %+v %v, want %+v %v", tc.name, got, ok, tc.want, tc.ok)
 		}
+	}
+}
+
+func TestPutStatsFaceAndFlags(t *testing.T) {
+	var face [doom.FaceWidth * doom.FaceHeight * 4]byte
+	face[0], face[1], face[2], face[3] = 200, 150, 100, 255
+	p := &game.Player{Health: 85, ArmorPoints: 40}
+
+	h := &host{
+		status: func() doom.Status {
+			return doom.Status{
+				Playing:  true,
+				FullView: true,
+				HasFace:  true,
+				FaceRGBA: &face,
+				Player:   p,
+			}
+		},
+	}
+	buf := make([]byte, statsSize+faceSize)
+	h.putStats(buf)
+
+	flags := binary.LittleEndian.Uint32(buf[0:4])
+	wantFlags := uint32(statsKnown | statsPlaying | statsFullView | statsFace)
+	if flags != wantFlags {
+		t.Fatalf("flags = %#x, want %#x", flags, wantFlags)
+	}
+	if got := [4]byte{buf[statsSize], buf[statsSize+1], buf[statsSize+2], buf[statsSize+3]}; got != [4]byte{200, 150, 100, 255} {
+		t.Fatalf("face pixel 0 = %v, want [200 150 100 255]", got)
 	}
 }
