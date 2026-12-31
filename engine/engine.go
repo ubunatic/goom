@@ -57,6 +57,8 @@ func Run(args []string) error {
 	soundFont := flags.String("soundfont", "", "SoundFont (.sf2/.sf3/.dls) for MIDI music (default: common locations)")
 	scale := flags.Int("scale", 1, "render scale multiplier (height = 200*scale)")
 	aspectFlag := flags.String("aspect", "", "target aspect ratio W:H (e.g. 16:9); widens viewport up to 21:9")
+	exactW := flags.Int("width", 0, "exact render width in pixels (with -height, overrides -scale/-aspect)")
+	exactH := flags.Int("height", 0, "exact render height in pixels (with -width, overrides -scale/-aspect)")
 	fullView := flags.Bool("fullview", os.Getenv("LOOM_DOOM_NATIVE_HUD") == "1", "render full height without STBAR and export face patch")
 	if err := flags.Parse(args); err != nil {
 		return err
@@ -76,6 +78,9 @@ func Run(args []string) error {
 		fps = 35
 	}
 	frameW, frameH := doom.FrameSize(*scale, aspect)
+	if *exactW > 0 && *exactH > 0 {
+		frameW, frameH = *exactW, *exactH
+	}
 	sig := make(chan os.Signal, 1)
 	signal.Notify(sig, os.Interrupt, syscall.SIGTERM)
 	h, err := newHostSize(framePath, os.Getenv("LOOM_DOOM_INPUT_SHM"), fps, frameW, frameH, sig)
@@ -83,7 +88,7 @@ func Run(args []string) error {
 		return err
 	}
 	defer h.close()
-	g, err := doom.New(doom.Options{Platform: headless.New, Files: []string{*iwad}, Scale: max(*scale, 1), Aspect: aspect, Host: h, NoSound: *noSound, SoundFont: *soundFont,
+	g, err := doom.New(doom.Options{Platform: headless.New, Files: []string{*iwad}, Scale: max(*scale, 1), Aspect: aspect, Width: *exactW, Height: *exactH, Host: h, NoSound: *noSound, SoundFont: *soundFont,
 		FullView: *fullView,
 		Episode:  1, Map: *mapNum, Skill: min(max(*skill, 1), 5) - 1})
 	if err != nil {

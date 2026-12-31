@@ -121,3 +121,40 @@ func TestParseAspect(t *testing.T) {
 		t.Fatal("expected error for zero aspect")
 	}
 }
+
+func TestParseResizeEventAndResize(t *testing.T) {
+	raw := make([]byte, ringEventSize)
+	binary.LittleEndian.PutUint32(raw[0:4], sdlWindowEvent)
+	raw[12] = sdlWindowEventResized
+	binary.LittleEndian.PutUint32(raw[16:20], 320)
+	binary.LittleEndian.PutUint32(raw[20:24], 144)
+	w, ht, ok := parseResizeEvent(raw)
+	if !ok || w != 320 || ht != 144 {
+		t.Fatalf("got %dx%d ok=%v, want 320x144 true", w, ht, ok)
+	}
+	// Reject out-of-bounds dimensions.
+	binary.LittleEndian.PutUint32(raw[16:20], 10)
+	if _, _, ok := parseResizeEvent(raw); ok {
+		t.Fatal("accepted tiny resize")
+	}
+	binary.LittleEndian.PutUint32(raw[16:20], 9999)
+	if _, _, ok := parseResizeEvent(raw); ok {
+		t.Fatal("accepted huge resize")
+	}
+
+	dir := t.TempDir()
+	h, err := newHostSize(dir+"/frame", "", 35, 320, 200, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer h.close()
+	if err := h.Resize(360, 144); err != nil {
+		t.Fatal(err)
+	}
+	if tw, th := h.TargetSize(); tw != 360 || th != 144 {
+		t.Fatalf("TargetSize = %dx%d, want 360x144", tw, th)
+	}
+	if len(h.frame) != frameSizeFor(360, 144) {
+		t.Fatalf("frame len = %d, want %d", len(h.frame), frameSizeFor(360, 144))
+	}
+}

@@ -102,12 +102,15 @@ type Renderer struct {
 
 	transPool [][]byte // translated colormaps for player colors
 	transUsed int
+
+	scale Fixed // height / 200 in fixed point (16.16)
 }
 
-// New takes any width of at least 320*n for a height of 200*n; wider
-// screens see more to the sides.
+// New creates a renderer for width x height pixels. Non-multiple heights scale
+// proportionally from the classic 200-pixel height without resampling blur.
 func New(width, height int, g *gfx.Data) *Renderer {
-	r := &Renderer{Width: width, Height: height, gfx: g}
+	scale := max(1, Fixed(int64(height)*int64(One)/200))
+	r := &Renderer{Width: width, Height: height, gfx: g, scale: scale}
 	r.Screen = make([]byte, width*height)
 	r.colormaps = make([][]byte, len(g.Colormaps))
 	for i := range g.Colormaps {
@@ -129,7 +132,8 @@ func New(width, height int, g *gfx.Data) *Renderer {
 	return r
 }
 
-func (r *Renderer) Scale() int { return r.Height / 200 }
+// Scale returns the rounded-down integer scale (at least 1).
+func (r *Renderer) Scale() int { return max(1, r.Height/200) }
 
 // SetViewSize takes the status bar height in screen pixels.
 func (r *Renderer) SetViewSize(statusBarHeight int) {
@@ -142,9 +146,9 @@ func (r *Renderer) SetViewSize(statusBarHeight int) {
 	r.centerXFrac = Int(r.centerX)
 	r.centerYFrac = Int(r.centerY)
 	// the focal length of a 4:3 view; wider views only add to the sides
-	r.projection = Int(baseWidth * r.Scale() / 2)
-	r.pspriteScale = Int(r.Scale())
-	r.pspriteIScale = One / Fixed(r.Scale())
+	r.projection = Fixed(int64(baseWidth/2) * int64(r.scale))
+	r.pspriteScale = r.scale
+	r.pspriteIScale = Div(One, r.scale)
 
 	for i := range r.viewHeight {
 		r.ylookup[i] = (i + r.viewY) * r.Width
@@ -171,7 +175,7 @@ func (r *Renderer) SetViewSize(statusBarHeight int) {
 	for i := range lightLevels {
 		startMap := ((lightLevels - 1 - i) * 2) * numColormaps / lightLevels
 		for j := range maxLightScale {
-			level := startMap - j/r.Scale()/distMap
+			level := startMap - int(int64(j)*int64(One)/int64(r.scale))/distMap
 			level = max(0, min(level, numColormaps-1))
 			r.scaleLight[i][j] = r.colormaps[level]
 		}
@@ -285,9 +289,9 @@ func (r *Renderer) scaleFromGlobalAngle(visAngle Angle) Fixed {
 	var scale Fixed
 	if den > Fixed(num>>16) {
 		scale = Div(num, den)
-		scale = max(256, min(scale, 64*One*Fixed(r.Scale())))
+		scale = max(256, min(scale, 64*r.scale))
 	} else {
-		scale = 64 * One * Fixed(r.Scale())
+		scale = 64 * r.scale
 	}
 	return scale
 }

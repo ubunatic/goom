@@ -31,7 +31,7 @@ func newVideo(screen []byte, width, height int, g *gfx.Data) *video {
 
 func (v *video) setScreen(screen []byte, width, height int) {
 	v.screen, v.width, v.height = screen, width, height
-	v.scale = height / 200
+	v.scale = max(1, height/200)
 	v.xoff = (width - 320*v.scale) / 2
 }
 

@@ -40,14 +40,17 @@ func frameSizeFor(w, h int) int {
 
 // host connects the game to loom-doom's shared memory.
 type host struct {
-	w, h   int
-	frame  []byte
-	ring   []byte // nil without input
-	status func() doom.Status
-	quit   <-chan os.Signal
-	period time.Duration
-	next   time.Time
-	seq    uint64
+	w, h     int
+	targetW  int
+	targetH  int
+	path     string
+	frame    []byte
+	ring     []byte // nil without input
+	status   func() doom.Status
+	quit     <-chan os.Signal
+	period   time.Duration
+	next     time.Time
+	seq      uint64
 }
 
 func mapFile(path string, flags, size int) ([]byte, error) {
@@ -74,7 +77,7 @@ func newHostSize(frame, ring string, fps, w, ht int, quit <-chan os.Signal) (*ho
 	if w <= 0 || ht <= 0 {
 		w, ht = width, height
 	}
-	h := &host{w: w, h: ht, quit: quit, period: time.Second / time.Duration(fps)}
+	h := &host{w: w, h: ht, targetW: w, targetH: ht, path: frame, quit: quit, period: time.Second / time.Duration(fps)}
 	var err error
 	if h.frame, err = mapFile(frame, os.O_CREATE|os.O_RDWR, frameSizeFor(w, ht)); err != nil {
 		return nil, fmt.Errorf("frame memory: %w", err)
@@ -87,6 +90,31 @@ func newHostSize(frame, ring string, fps, w, ht int, quit <-chan os.Signal) (*ho
 		}
 	}
 	return h, nil
+}
+
+func (h *host) TargetSize() (int, int) {
+	return h.targetW, h.targetH
+}
+
+func (h *host) Resize(w, ht int) error {
+	if w == h.w && ht == h.h {
+		return nil
+	}
+	if w <= 0 || ht <= 0 || h.path == "" {
+		return nil
+	}
+	newFrame, err := mapFile(h.path, os.O_CREATE|os.O_RDWR, frameSizeFor(w, ht))
+	if err != nil {
+		return fmt.Errorf("resize frame memory: %w", err)
+	}
+	old := h.frame
+	h.frame = newFrame
+	h.w, h.h = w, ht
+	h.targetW, h.targetH = w, ht
+	if old != nil {
+		_ = syscall.Munmap(old)
+	}
+	return nil
 }
 
 func (h *host) close() {
@@ -115,7 +143,12 @@ func (h *host) Events(fn func(platform.Event)) {
 	tail := atomic.LoadUint32(tailPtr)
 	for ; tail != head; tail++ {
 		off := 64 + int(tail%ringCapacity)*ringEventSize
-		if ev, ok := translate(h.ring[off : off+ringEventSize]); ok {
+		b := h.ring[off : off+ringEventSize]
+		if rw, rh, ok := parseResizeEvent(b); ok {
+			h.targetW, h.targetH = rw, rh
+			continue
+		}
+		if ev, ok := translate(b); ok {
 			fn(ev)
 		}
 	}
@@ -124,10 +157,25 @@ func (h *host) Events(fn func(platform.Event)) {
 
 // SDL2 event types and mouse buttons of the input ring.
 const (
+	sdlWindowEvent                                                 = 0x200
+	sdlWindowEventResized                                          = 5
 	sdlKeyDown, sdlKeyUp                                           = 0x300, 0x301
 	sdlMouseMotion, sdlMouseButtonDown, sdlMouseButtonUp, sdlWheel = 0x400, 0x401, 0x402, 0x403
 	sdlButtonLeft, sdlButtonMiddle, sdlButtonRight                 = 1, 2, 3
 )
+
+func parseResizeEvent(b []byte) (int, int, bool) {
+	le := binary.LittleEndian
+	if le.Uint32(b) != sdlWindowEvent || b[12] != sdlWindowEventResized {
+		return 0, 0, false
+	}
+	w := int(int32(le.Uint32(b[16:20])))
+	h := int(int32(le.Uint32(b[20:24])))
+	if w < 64 || h < 48 || w > 2048 || h > 2048 {
+		return 0, 0, false
+	}
+	return w, h, true
+}
 
 // translate reads an SDL2 event. Text input events are not needed, the game
 // takes characters from the key presses.

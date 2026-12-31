@@ -15,6 +15,13 @@ type Host interface {
 	Present(rgba []byte, w, h int)
 }
 
+// ResizableHost is optionally implemented by Hosts whose target pixel size
+// can change at runtime (for example, when a terminal is resized).
+type ResizableHost interface {
+	TargetSize() (w, h int)
+	Resize(w, h int) error
+}
+
 type Config struct {
 	Host Host // used by headless only
 

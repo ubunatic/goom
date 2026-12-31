@@ -20,6 +20,8 @@ type Options struct {
 	Files       []string // IWAD followed by PWADs
 	Scale       int      // render height is 200*Scale
 	Aspect      [2]int   // window aspect ratio, 0 for 4:3
+	Width       int      // optional exact render width (overrides Scale/Aspect when > 0 with Height)
+	Height      int      // optional exact render height
 	WindowScale int
 	Fullscreen  bool
 	Episode     int
@@ -117,7 +119,9 @@ func New(opts Options) (*Game, error) {
 	}
 	opts.Scale = max(opts.Scale, 1)
 	w, h := 320*opts.Scale, 200*opts.Scale
-	if a := opts.Aspect; a[0] > 0 && a[1] > 0 {
+	if opts.Width > 0 && opts.Height > 0 {
+		w, h = opts.Width, opts.Height
+	} else if a := opts.Aspect; a[0] > 0 && a[1] > 0 {
 		w = fitWidth(a[0], a[1]) * opts.Scale
 	}
 	set := defaultSettings

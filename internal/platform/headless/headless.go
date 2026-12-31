@@ -41,8 +41,22 @@ func New(cfg platform.Config) (platform.Platform, error) {
 func (p *Platform) Close() { p.close() }
 
 func (p *Platform) Resize(w, h int) error {
+	if rh, ok := p.host.(platform.ResizableHost); ok {
+		if err := rh.Resize(w, h); err != nil {
+			return err
+		}
+	}
 	p.w, p.h, p.rgba = w, h, make([]byte, w*h*4)
 	return nil
+}
+
+// ExactSize returns the host's requested exact pixel dimensions when the host
+// supports dynamic resizing.
+func (p *Platform) ExactSize() (int, int) {
+	if rh, ok := p.host.(platform.ResizableHost); ok {
+		return rh.TargetSize()
+	}
+	return 0, 0
 }
 
 // OutputSize has square pixels: Doom's are 1.2 times as tall as wide.
