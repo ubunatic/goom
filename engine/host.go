@@ -23,7 +23,8 @@ const (
 	pixelSize     = width * height * 4
 	statsSize     = 64
 	faceSize      = doom.FaceWidth * doom.FaceHeight * 4
-	frameSize     = headerSize + pixelSize + statsSize + faceSize
+	overlaySize   = 512
+	frameSize     = headerSize + pixelSize + statsSize + faceSize + overlaySize
 
 	ringCapacity  = 256
 	ringEventSize = 56
@@ -31,11 +32,11 @@ const (
 
 	statsKnown, statsPlaying, statsMenu, statsBar = 1, 2, 4, 8
 	statsFullView, statsFace                      = 16, 32
-	statsAutomap                                  = 64
+	statsAutomap, statsOverlay                    = 64, 128
 )
 
 func frameSizeFor(w, h int) int {
-	return headerSize + w*h*4 + statsSize + faceSize
+	return headerSize + w*h*4 + statsSize + faceSize + overlaySize
 }
 
 // host connects the game to loom-doom's shared memory.
@@ -254,7 +255,7 @@ func (h *host) publish(rgba []byte) {
 }
 
 func (h *host) putStats(b []byte) {
-	clear(b[:statsSize+faceSize])
+	clear(b[:statsSize+faceSize+overlaySize])
 	if h.status == nil {
 		return
 	}
@@ -302,6 +303,41 @@ func (h *host) putStats(b []byte) {
 		}
 		le.PutUint32(b[48:], weapons)
 		le.PutUint32(b[52:], keys)
+	}
+	if s.Message != "" || len(s.MenuLabels) > 0 {
+		flags |= statsOverlay
+		ov := b[statsSize+faceSize : statsSize+faceSize+overlaySize]
+		msg := s.Message
+		if len(msg) > 80 {
+			msg = msg[:80]
+		}
+		ov[0] = uint8(len(msg))
+		copy(ov[8:88], msg)
+		if len(s.MenuLabels) > 0 {
+			ov[1] = 0xff
+			if s.MenuItem >= 0 && s.MenuItem < len(s.MenuLabels) {
+				ov[1] = uint8(s.MenuItem)
+			}
+			n := len(s.MenuLabels)
+			if n > 16 {
+				n = 16
+			}
+			ov[2] = uint8(n)
+			ov[3] = uint8(s.MenuSkull & 1)
+			le.PutUint16(ov[4:6], uint16(s.MenuX))
+			le.PutUint16(ov[6:8], uint16(s.MenuY))
+			joined := ""
+			for i := 0; i < n; i++ {
+				if i > 0 {
+					joined += "\n"
+				}
+				joined += s.MenuLabels[i]
+			}
+			if len(joined) > 384 {
+				joined = joined[:384]
+			}
+			copy(ov[88:472], joined)
+		}
 	}
 	le.PutUint32(b, flags)
 }

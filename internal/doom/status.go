@@ -10,14 +10,20 @@ const (
 
 // Status is a snapshot of the game for an embedding program.
 type Status struct {
-	Playing  bool                           // the player is in a level
-	Menu     bool                           // a menu or prompt is open
-	Automap  bool                           // automap overlay is active
-	FullView bool                           // full 200px view rendered without STBAR
-	HasFace  bool                           // FaceRGBA holds the current frame's face patch
-	FaceName string                         // current status-bar face patch name
-	FaceRGBA *[FaceWidth * FaceHeight * 4]byte // RGBA face pixels (A=0 transparent)
-	Player   *game.Player                   // set while Playing, read only
+	Playing    bool                            // the player is in a level
+	Menu       bool                            // a menu or prompt is open
+	Automap    bool                            // automap overlay is active
+	FullView   bool                            // full 200px view rendered without STBAR
+	HasFace    bool                            // FaceRGBA holds the current frame's face patch
+	FaceName   string                          // current status-bar face patch name
+	FaceRGBA   *[FaceWidth * FaceHeight * 4]byte // RGBA face pixels (A=0 transparent)
+	Message    string                          // active STCFN HUD message (FullView)
+	MenuX      int                             // virtual 320x200 X origin of active menu items
+	MenuY      int                             // virtual 320x200 Y origin of active menu items
+	MenuItem   int                             // active selected item index (-1 if none)
+	MenuSkull  int                             // skull blink frame (0 or 1)
+	MenuLabels []string                        // title-case labels for native menu font rendering
+	Player     *game.Player                    // set while Playing, read only
 }
 
 func (g *Game) barHeight(scale int) int {
@@ -80,6 +86,14 @@ func (g *Game) Status() Status {
 	}
 	if g.state == stateLevel && g.player != nil {
 		s.Playing, s.Player = true, g.player
+		if g.opts.FullView && g.stbar != nil && g.stbar.msgTics > 0 {
+			s.Message = g.stbar.msg
+		}
+	}
+	if g.opts.FullView && g.menu != nil && g.menu.active && g.menu.prompt == "" && g.menu.helpIndex < 0 {
+		s.MenuX, s.MenuY, s.MenuItem, s.MenuSkull, s.MenuLabels = g.menu.nativeOverlay()
+	} else {
+		s.MenuItem = -1
 	}
 	return s
 }

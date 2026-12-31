@@ -338,7 +338,9 @@ func (g *Game) drawFrame(frac fixed.Fixed) {
 		if !g.opts.FullView || g.am.active {
 			g.stbar.draw(g.world)
 		}
-		g.stbar.drawMessage()
+		if !g.opts.FullView {
+			g.stbar.drawMessage()
+		}
 		if g.paused {
 			g.v.named(126, 4, "M_PAUSE")
 		}

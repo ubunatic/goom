@@ -370,6 +370,61 @@ func (m *menuSystem) slider(x, y, width, value int) {
 	v.named(x+8+value*8, y, "M_THERMO")
 }
 
+// menuPatchLabels maps Doom's pre-rendered M_* menu item patches to title-case
+// text for loom-doom's native beveled menu font when FullView is active.
+var menuPatchLabels = map[string]string{
+	"M_NGAME":  "New Game",
+	"M_OPTION": "Options",
+	"M_LOADG":  "Load Game",
+	"M_SAVEG":  "Save Game",
+	"M_RDTHIS": "Read This!",
+	"M_QUITG":  "Quit Game",
+	"M_ENDGAM": "End Game",
+	"M_MESSG":  "Messages",
+	"M_MSENS":  "Mouse Sensitivity",
+	"M_SVOL":   "Sound Volume",
+	"M_SFXVOL": "Sfx Volume",
+	"M_MUSVOL": "Music Volume",
+	"M_JKILL":  "Young To Die",
+	"M_ROUGH":  "Not Too Rough",
+	"M_HURT":   "Hurt Me Plenty",
+	"M_ULTRA":  "Ultra-Violence",
+	"M_NMARE":  "Nightmare!",
+}
+
+func (m *menuSystem) itemNativeLabel(it menuItem) string {
+	if it.slot {
+		return ""
+	}
+	if it.patch != "" {
+		return menuPatchLabels[it.patch]
+	}
+	return it.label
+}
+
+func (m *menuSystem) nativeOverlay() (x, y, item, skull int, labels []string) {
+	p := m.page
+	if p == nil {
+		return 0, 0, -1, 0, nil
+	}
+	labels = make([]string, len(p.items))
+	any := false
+	for i, it := range p.items {
+		lbl := m.itemNativeLabel(it)
+		labels[i] = lbl
+		if lbl != "" {
+			any = true
+		}
+	}
+	if !any {
+		return 0, 0, -1, 0, nil
+	}
+	if m.skullTime&8 != 0 {
+		skull = 1
+	}
+	return p.x, p.y, m.item, skull, labels
+}
+
 func (m *menuSystem) draw() {
 	v := m.g.v
 	if m.helpIndex >= 0 {
@@ -388,6 +443,8 @@ func (m *menuSystem) draw() {
 			switch {
 			case it.slot:
 				m.drawSlot(p.x, p.y+i*lineHeight, i)
+			case m.g.opts.FullView && m.itemNativeLabel(it) != "":
+				// Drawn natively by loom-doom in beveled Big + Small-caps font.
 			case it.patch != "":
 				v.named(p.x, p.y+i*lineHeight, it.patch)
 			case it.label != "":

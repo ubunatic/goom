@@ -48,24 +48,43 @@ func TestPutStatsFaceAndFlags(t *testing.T) {
 	h := &host{
 		status: func() doom.Status {
 			return doom.Status{
-				Playing:  true,
-				FullView: true,
-				HasFace:  true,
-				FaceRGBA: &face,
-				Player:   p,
+				Playing:    true,
+				FullView:   true,
+				HasFace:    true,
+				FaceRGBA:   &face,
+				Message:    "Picked up a medikit.",
+				MenuX:      97,
+				MenuY:      64,
+				MenuItem:   1,
+				MenuSkull:  1,
+				MenuLabels: []string{"New Game", "Options"},
+				Player:     p,
 			}
 		},
 	}
-	buf := make([]byte, statsSize+faceSize)
+	buf := make([]byte, statsSize+faceSize+overlaySize)
 	h.putStats(buf)
 
 	flags := binary.LittleEndian.Uint32(buf[0:4])
-	wantFlags := uint32(statsKnown | statsPlaying | statsFullView | statsFace)
+	wantFlags := uint32(statsKnown | statsPlaying | statsFullView | statsFace | statsOverlay)
 	if flags != wantFlags {
 		t.Fatalf("flags = %#x, want %#x", flags, wantFlags)
 	}
 	if got := [4]byte{buf[statsSize], buf[statsSize+1], buf[statsSize+2], buf[statsSize+3]}; got != [4]byte{200, 150, 100, 255} {
 		t.Fatalf("face pixel 0 = %v, want [200 150 100 255]", got)
+	}
+	ov := buf[statsSize+faceSize:]
+	if got := string(ov[8 : 8+ov[0]]); got != "Picked up a medikit." {
+		t.Fatalf("overlay message = %q, want %q", got, "Picked up a medikit.")
+	}
+	if ov[1] != 1 || ov[2] != 2 || ov[3] != 1 {
+		t.Fatalf("overlay menu meta = (%d,%d,%d), want (1,2,1)", ov[1], ov[2], ov[3])
+	}
+	if mx := binary.LittleEndian.Uint16(ov[4:6]); mx != 97 {
+		t.Fatalf("overlay menuX = %d, want 97", mx)
+	}
+	if my := binary.LittleEndian.Uint16(ov[6:8]); my != 64 {
+		t.Fatalf("overlay menuY = %d, want 64", my)
 	}
 }
 
