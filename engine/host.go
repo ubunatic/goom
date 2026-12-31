@@ -43,6 +43,7 @@ type host struct {
 	w, h     int
 	targetW  int
 	targetH  int
+	capacity int
 	path     string
 	frame    []byte
 	ring     []byte // nil without input
@@ -79,7 +80,8 @@ func newHostSize(frame, ring string, fps, w, ht int, quit <-chan os.Signal) (*ho
 	}
 	h := &host{w: w, h: ht, targetW: w, targetH: ht, path: frame, quit: quit, period: time.Second / time.Duration(fps)}
 	var err error
-	if h.frame, err = mapFile(frame, os.O_CREATE|os.O_RDWR, frameSizeFor(w, ht)); err != nil {
+	h.capacity = frameSizeFor(w, ht)
+	if h.frame, err = mapFile(frame, os.O_CREATE|os.O_RDWR, h.capacity); err != nil {
 		return nil, fmt.Errorf("frame memory: %w", err)
 	}
 	h.storeSeq(0)
@@ -103,12 +105,21 @@ func (h *host) Resize(w, ht int) error {
 	if w <= 0 || ht <= 0 || h.path == "" {
 		return nil
 	}
-	newFrame, err := mapFile(h.path, os.O_CREATE|os.O_RDWR, frameSizeFor(w, ht))
+	needed := frameSizeFor(w, ht)
+	// Never truncate the SHM file smaller: a reader with the old larger
+	// mapping would hit SIGBUS if the backing file shrinks underneath it.
+	if needed <= h.capacity && h.frame != nil {
+		h.w, h.h = w, ht
+		h.targetW, h.targetH = w, ht
+		return nil
+	}
+	newFrame, err := mapFile(h.path, os.O_CREATE|os.O_RDWR, needed)
 	if err != nil {
 		return fmt.Errorf("resize frame memory: %w", err)
 	}
 	old := h.frame
 	h.frame = newFrame
+	h.capacity = needed
 	h.w, h.h = w, ht
 	h.targetW, h.targetH = w, ht
 	if old != nil {

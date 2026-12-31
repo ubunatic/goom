@@ -148,13 +148,24 @@ func TestParseResizeEventAndResize(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer h.close()
-	if err := h.Resize(360, 144); err != nil {
+	if err := h.Resize(360, 220); err != nil {
 		t.Fatal(err)
 	}
-	if tw, th := h.TargetSize(); tw != 360 || th != 144 {
-		t.Fatalf("TargetSize = %dx%d, want 360x144", tw, th)
+	if tw, th := h.TargetSize(); tw != 360 || th != 220 {
+		t.Fatalf("TargetSize = %dx%d, want 360x220", tw, th)
 	}
-	if len(h.frame) != frameSizeFor(360, 144) {
-		t.Fatalf("frame len = %d, want %d", len(h.frame), frameSizeFor(360, 144))
+	if len(h.frame) != frameSizeFor(360, 220) {
+		t.Fatalf("frame len = %d, want %d", len(h.frame), frameSizeFor(360, 220))
+	}
+	// Shrinking must NOT shrink/truncate the backing mapping (prevents reader SIGBUS).
+	prevCap := len(h.frame)
+	if err := h.Resize(320, 120); err != nil {
+		t.Fatal(err)
+	}
+	if tw, th := h.TargetSize(); tw != 320 || th != 120 {
+		t.Fatalf("shrink TargetSize = %dx%d, want 320x120", tw, th)
+	}
+	if len(h.frame) != prevCap {
+		t.Fatalf("frame shrunk from %d to %d bytes; must keep high-water capacity", prevCap, len(h.frame))
 	}
 }

@@ -108,8 +108,12 @@ type Renderer struct {
 
 // New creates a renderer for width x height pixels. Non-multiple heights scale
 // proportionally from the classic 200-pixel height without resampling blur.
+// Ultra-wide views clamp scale so the horizontal FOV stays within Doom's
+// tangent table (matching the 21:9 maxWidth limit).
 func New(width, height int, g *gfx.Data) *Renderer {
-	scale := max(1, Fixed(int64(height)*int64(One)/200))
+	scaleH := Fixed(int64(height) * int64(One) / 200)
+	scaleW := Fixed(int64(width) * int64(One) / 560)
+	scale := max(1, max(scaleH, scaleW))
 	r := &Renderer{Width: width, Height: height, gfx: g, scale: scale}
 	r.Screen = make([]byte, width*height)
 	r.colormaps = make([][]byte, len(g.Colormaps))
