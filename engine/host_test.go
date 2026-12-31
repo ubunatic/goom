@@ -68,3 +68,56 @@ func TestPutStatsFaceAndFlags(t *testing.T) {
 		t.Fatalf("face pixel 0 = %v, want [200 150 100 255]", got)
 	}
 }
+
+func TestDynamicHostSizeAndPublish(t *testing.T) {
+	w, ht := doom.FrameSize(1, [2]int{16, 9})
+	if w <= 320 || ht != 200 {
+		t.Fatalf("FrameSize(1, 16:9) = %dx%d, want w>320 h=200", w, ht)
+	}
+	frame := make([]byte, frameSizeFor(w, ht))
+	rgba := make([]byte, w*ht*4)
+	rgba[0], rgba[1], rgba[2], rgba[3] = 12, 34, 56, 255
+	var face [doom.FaceWidth * doom.FaceHeight * 4]byte
+	face[0] = 99
+	h := &host{
+		w:     w,
+		h:     ht,
+		frame: frame,
+		status: func() doom.Status {
+			return doom.Status{Playing: true, FullView: true, HasFace: true, FaceRGBA: &face, Player: &game.Player{Health: 77}}
+		},
+	}
+	h.publish(rgba)
+	le := binary.LittleEndian
+	if got := le.Uint32(frame[8:12]); got != uint32(w) {
+		t.Fatalf("header width = %d, want %d", got, w)
+	}
+	if got := le.Uint32(frame[12:16]); got != uint32(ht) {
+		t.Fatalf("header height = %d, want %d", got, ht)
+	}
+	if got := le.Uint32(frame[16:20]); got != uint32(w*4) {
+		t.Fatalf("header pitch = %d, want %d", got, w*4)
+	}
+	statsOff := headerSize + w*ht*4
+	if got := le.Uint32(frame[statsOff+4 : statsOff+8]); got != 77 {
+		t.Fatalf("health = %d, want 77", got)
+	}
+	if got := frame[statsOff+statsSize]; got != 99 {
+		t.Fatalf("face[0] = %d, want 99", got)
+	}
+}
+
+func TestParseAspect(t *testing.T) {
+	if a, err := parseAspect(""); err != nil || a != ([2]int{}) {
+		t.Fatalf("empty: got %v %v", a, err)
+	}
+	if a, err := parseAspect("16:9"); err != nil || a != ([2]int{16, 9}) {
+		t.Fatalf("16:9: got %v %v", a, err)
+	}
+	if _, err := parseAspect("bad"); err == nil {
+		t.Fatal("expected error for invalid aspect")
+	}
+	if _, err := parseAspect("0:9"); err == nil {
+		t.Fatal("expected error for zero aspect")
+	}
+}

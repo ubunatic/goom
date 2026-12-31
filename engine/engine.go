@@ -11,11 +11,28 @@ import (
 	"os/signal"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"syscall"
 
 	"github.com/ubunatic/goom/internal/doom"
 	"github.com/ubunatic/goom/internal/platform/headless"
 )
+
+func parseAspect(s string) ([2]int, error) {
+	if s == "" {
+		return [2]int{}, nil
+	}
+	wStr, hStr, ok := strings.Cut(s, ":")
+	if !ok {
+		return [2]int{}, fmt.Errorf("invalid -aspect %q: expected W:H", s)
+	}
+	w, errW := strconv.Atoi(wStr)
+	h, errH := strconv.Atoi(hStr)
+	if errW != nil || errH != nil || w <= 0 || h <= 0 {
+		return [2]int{}, fmt.Errorf("invalid -aspect %q: expected positive W:H", s)
+	}
+	return [2]int{w, h}, nil
+}
 
 func findIWAD() (string, error) {
 	home, _ := os.UserHomeDir()
@@ -38,7 +55,14 @@ func Run(args []string) error {
 	mapNum := flags.Int("map", 0, "start a map of episode 1 directly instead of the title screen")
 	noSound := flags.Bool("nosound", false, "disable all audio")
 	soundFont := flags.String("soundfont", "", "SoundFont (.sf2/.sf3/.dls) for MIDI music (default: common locations)")
+	scale := flags.Int("scale", 1, "render scale multiplier (height = 200*scale)")
+	aspectFlag := flags.String("aspect", "", "target aspect ratio W:H (e.g. 16:9); widens viewport up to 21:9")
+	fullView := flags.Bool("fullview", os.Getenv("LOOM_DOOM_NATIVE_HUD") == "1", "render full height without STBAR and export face patch")
 	if err := flags.Parse(args); err != nil {
+		return err
+	}
+	aspect, err := parseAspect(*aspectFlag)
+	if err != nil {
 		return err
 	}
 	if *iwad == "" {
@@ -51,16 +75,17 @@ func Run(args []string) error {
 	if err != nil || fps <= 0 {
 		fps = 35
 	}
+	frameW, frameH := doom.FrameSize(*scale, aspect)
 	sig := make(chan os.Signal, 1)
 	signal.Notify(sig, os.Interrupt, syscall.SIGTERM)
-	h, err := newHost(framePath, os.Getenv("LOOM_DOOM_INPUT_SHM"), fps, sig)
+	h, err := newHostSize(framePath, os.Getenv("LOOM_DOOM_INPUT_SHM"), fps, frameW, frameH, sig)
 	if err != nil {
 		return err
 	}
 	defer h.close()
-	g, err := doom.New(doom.Options{Platform: headless.New, Files: []string{*iwad}, Scale: 1, Host: h, NoSound: *noSound, SoundFont: *soundFont,
-		FullView: os.Getenv("LOOM_DOOM_NATIVE_HUD") == "1",
-		Episode: 1, Map: *mapNum, Skill: min(max(*skill, 1), 5) - 1})
+	g, err := doom.New(doom.Options{Platform: headless.New, Files: []string{*iwad}, Scale: max(*scale, 1), Aspect: aspect, Host: h, NoSound: *noSound, SoundFont: *soundFont,
+		FullView: *fullView,
+		Episode:  1, Map: *mapNum, Skill: min(max(*skill, 1), 5) - 1})
 	if err != nil {
 		return err
 	}

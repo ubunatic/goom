@@ -18,6 +18,17 @@ func fitWidth(w, h int) int {
 	return min(max(vw, minWidth), maxWidth) &^ 1
 }
 
+// FrameSize returns the framebuffer dimensions for the given scale and optional
+// aspect ratio [w, h]. A zero aspect uses the classic 320x200 layout.
+func FrameSize(scale int, aspect [2]int) (int, int) {
+	s := max(scale, 1)
+	w, h := 320*s, 200*s
+	if aspect[0] > 0 && aspect[1] > 0 {
+		w = fitWidth(aspect[0], aspect[1]) * s
+	}
+	return w, h
+}
+
 // fitScreen matches the frame to the window's aspect ratio.
 func (g *Game) fitScreen() error {
 	ow, oh := g.plat.OutputSize()

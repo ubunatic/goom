@@ -34,8 +34,13 @@ const (
 	statsAutomap                                  = 64
 )
 
+func frameSizeFor(w, h int) int {
+	return headerSize + w*h*4 + statsSize + faceSize
+}
+
 // host connects the game to loom-doom's shared memory.
 type host struct {
+	w, h   int
 	frame  []byte
 	ring   []byte // nil without input
 	status func() doom.Status
@@ -62,9 +67,16 @@ func mapFile(path string, flags, size int) ([]byte, error) {
 }
 
 func newHost(frame, ring string, fps int, quit <-chan os.Signal) (*host, error) {
-	h := &host{quit: quit, period: time.Second / time.Duration(fps)}
+	return newHostSize(frame, ring, fps, width, height, quit)
+}
+
+func newHostSize(frame, ring string, fps, w, ht int, quit <-chan os.Signal) (*host, error) {
+	if w <= 0 || ht <= 0 {
+		w, ht = width, height
+	}
+	h := &host{w: w, h: ht, quit: quit, period: time.Second / time.Duration(fps)}
 	var err error
-	if h.frame, err = mapFile(frame, os.O_CREATE|os.O_RDWR, frameSize); err != nil {
+	if h.frame, err = mapFile(frame, os.O_CREATE|os.O_RDWR, frameSizeFor(w, ht)); err != nil {
 		return nil, fmt.Errorf("frame memory: %w", err)
 	}
 	h.storeSeq(0)
@@ -153,7 +165,7 @@ func monotonic() uint64 {
 
 // Present publishes a frame and waits for the next one to be due.
 func (h *host) Present(rgba []byte, w, ht int) {
-	if w == width && ht == height {
+	if w == h.w && ht == h.h {
 		h.publish(rgba)
 	}
 	h.next = h.next.Add(h.period)
@@ -166,16 +178,18 @@ func (h *host) Present(rgba []byte, w, ht int) {
 
 func (h *host) publish(rgba []byte) {
 	le := binary.LittleEndian
+	uw, uh := uint32(h.w), uint32(h.h)
+	pixLen := h.w * h.h * 4
 	h.storeSeq(h.seq + 1) // odd: being written
-	for i, v := range []uint32{width, height, width * 4, 2 /* RGBA */} {
+	for i, v := range []uint32{uw, uh, uw * 4, 2 /* RGBA */} {
 		le.PutUint32(h.frame[8+4*i:], v)
 	}
 	le.PutUint64(h.frame[24:], monotonic())
-	for i, v := range []uint32{width, height, width, height, 3 /* headless */} {
+	for i, v := range []uint32{uw, uh, uw, uh, 3 /* headless */} {
 		le.PutUint32(h.frame[32+4*i:], v)
 	}
-	copy(h.frame[headerSize:], rgba)
-	h.putStats(h.frame[headerSize+pixelSize:])
+	copy(h.frame[headerSize:headerSize+pixLen], rgba)
+	h.putStats(h.frame[headerSize+pixLen:])
 	h.seq += 2
 	h.storeSeq(h.seq)
 }
