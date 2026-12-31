@@ -38,9 +38,10 @@ type Options struct {
 	ShotTics    int
 	Keys        string // scripted key presses for ShotPath, "tic:key,..."
 
-	Host     platform.Host // embedding program instead of a window
-	Platform platform.Open // backend, such as sdlwin.New
-	FullView bool          // render full 200px view without drawing STBAR; expose face patch via Status
+	Host       platform.Host // embedding program instead of a window
+	Platform   platform.Open // backend, such as sdlwin.New
+	FullView   bool          // render full 200px view without drawing STBAR; expose face patch via Status
+	NativeMenu bool          // consumer understands the clean-scene main menu overlay
 
 	Net         *netgame.Session // set for a net game
 	NetSettings netgame.Settings

@@ -1,6 +1,7 @@
 package doom
 
 import (
+	"image"
 	"strings"
 
 	"github.com/ubunatic/goom/internal/game"
@@ -53,6 +54,9 @@ type menuSystem struct {
 	slots    [saveSlots]string // descriptions of the save slots
 	editSlot int               // slot whose description is being typed, -1 none
 	editText string
+
+	menuImages   map[string]*image.RGBA
+	logo, cursor *image.RGBA // set only when omitted from this frame
 }
 
 func newMenu(g *Game) *menuSystem {
@@ -425,7 +429,53 @@ func (m *menuSystem) nativeOverlay() (x, y, item, skull int, labels []string) {
 	return p.x, p.y, m.item, skull, labels
 }
 
+// MainMenuPayloadMax is the v1 SHM tail capacity, not a WAD dimension.
+const MainMenuPayloadMax = 32 * 1024
+
+// nativeMainMenu captures the logo and current skull from the loaded WAD.
+// A missing/oversized replacement patch leaves goom's original sprite path active.
+func (m *menuSystem) nativeMainMenu(skull string) (logo, cursor *image.RGBA) {
+	if !m.g.opts.FullView || !m.g.opts.NativeMenu || m.page != m.main {
+		return nil, nil
+	}
+	lp, sp := m.g.gfx.Patch(m.main.title), m.g.gfx.Patch(skull)
+	if lp == nil || sp == nil || lp.Height <= 0 || sp.Height <= 0 ||
+		8+4*(lp.Width*lp.Height+sp.Width*sp.Height) > MainMenuPayloadMax {
+		return nil, nil
+	}
+	return m.menuPatchImage(m.main.title), m.menuPatchImage(skull)
+}
+
+func (m *menuSystem) menuPatchImage(name string) *image.RGBA {
+	if im := m.menuImages[name]; im != nil {
+		return im
+	}
+	patch := m.g.gfx.Patch(name)
+	im := image.NewRGBA(image.Rect(0, 0, patch.Width, patch.Height))
+	pal := &m.g.gfx.Palettes[0]
+	for x, col := range patch.Columns {
+		for _, post := range col {
+			for i, index := range post.Pixels {
+				y := post.Top + i
+				if y < 0 || y >= patch.Height {
+					continue
+				}
+				off := im.PixOffset(x, y)
+				rgb := pal[index]
+				copy(im.Pix[off:off+3], rgb[:])
+				im.Pix[off+3] = 255
+			}
+		}
+	}
+	if m.menuImages == nil {
+		m.menuImages = make(map[string]*image.RGBA)
+	}
+	m.menuImages[name] = im
+	return im
+}
+
 func (m *menuSystem) draw() {
+	m.logo, m.cursor = nil, nil
 	v := m.g.v
 	if m.helpIndex >= 0 {
 		v.named(0, 0, m.helpPages[m.helpIndex])
@@ -433,7 +483,12 @@ func (m *menuSystem) draw() {
 	}
 	if m.active && m.prompt == "" {
 		p := m.page
-		if p.title != "" {
+		skull := "M_SKULL1"
+		if m.skullTime&8 != 0 {
+			skull = "M_SKULL2"
+		}
+		m.logo, m.cursor = m.nativeMainMenu(skull)
+		if p.title != "" && m.logo == nil {
 			v.named(p.titleX, p.titleY, p.title)
 		}
 		if p.drawExtras != nil {
@@ -451,11 +506,9 @@ func (m *menuSystem) draw() {
 				v.textLarge(p.x, p.y+i*lineHeight+1, it.label)
 			}
 		}
-		skull := "M_SKULL1"
-		if m.skullTime&8 != 0 {
-			skull = "M_SKULL2"
+		if m.cursor == nil {
+			v.named(p.x-32, p.y-5+m.item*lineHeight, skull)
 		}
-		v.named(p.x-32, p.y-5+m.item*lineHeight, skull)
 	}
 	if m.prompt != "" {
 		v.textCentered(m.prompt)

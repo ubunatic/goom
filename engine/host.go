@@ -18,13 +18,14 @@ import (
 const (
 	framePath = "/dev/shm/loom_doom_shm"
 
-	width, height = 320, 200
-	headerSize    = 64
-	pixelSize     = width * height * 4
-	statsSize     = 64
-	faceSize      = doom.FaceWidth * doom.FaceHeight * 4
-	overlaySize   = 512
-	frameSize     = headerSize + pixelSize + statsSize + faceSize + overlaySize
+	width, height   = 320, 200
+	headerSize      = 64
+	pixelSize       = width * height * 4
+	statsSize       = 64
+	faceSize        = doom.FaceWidth * doom.FaceHeight * 4
+	overlaySize     = 512
+	mainMenuVersion = 1
+	mainMenuTag     = 472 // v1 envelope starts in the reserved end of the legacy overlay
 
 	ringCapacity  = 256
 	ringEventSize = 56
@@ -36,7 +37,7 @@ const (
 )
 
 func frameSizeFor(w, h int) int {
-	return headerSize + w*h*4 + statsSize + faceSize + overlaySize
+	return headerSize + w*h*4 + statsSize + faceSize + overlaySize + doom.MainMenuPayloadMax
 }
 
 // host connects the game to loom-doom's shared memory.
@@ -336,7 +337,23 @@ func (h *host) putStats(b []byte) {
 			if len(joined) > 384 {
 				joined = joined[:384]
 			}
-			copy(ov[88:472], joined)
+			copy(ov[88:mainMenuTag], joined)
+			if s.MenuLogo != nil && s.MenuCursor != nil {
+				// Payload is [w:u16,h:u16,RGBA...] twice, logo then active skull.
+				tail := b[statsSize+faceSize+overlaySize:]
+				size := 8 + len(s.MenuLogo.Pix) + len(s.MenuCursor.Pix)
+				if size <= len(tail) && size <= doom.MainMenuPayloadMax {
+					logo, skull := s.MenuLogo, s.MenuCursor
+					le.PutUint16(tail, uint16(logo.Rect.Dx()))
+					le.PutUint16(tail[2:], uint16(logo.Rect.Dy()))
+					pos := 4 + copy(tail[4:], logo.Pix)
+					le.PutUint16(tail[pos:], uint16(skull.Rect.Dx()))
+					le.PutUint16(tail[pos+2:], uint16(skull.Rect.Dy()))
+					copy(tail[pos+4:], skull.Pix)
+					ov[mainMenuTag] = mainMenuVersion
+					le.PutUint16(ov[mainMenuTag+2:], uint16(size))
+				}
+			}
 		}
 	}
 	le.PutUint32(b, flags)
