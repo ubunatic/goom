@@ -1,7 +1,9 @@
 package engine
 
 import (
+	"bytes"
 	"encoding/binary"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"testing"
@@ -16,13 +18,16 @@ import (
 type menuCaptureHost struct {
 	*host
 	captured bool
+	keys     []platform.Key
 }
 
 func (h *menuCaptureHost) Events(fn func(platform.Event)) {
 	if h.captured {
 		fn(platform.Event{Type: platform.EvQuit})
 	} else {
-		fn(platform.Event{Type: platform.EvKeyDown, Key: platform.KeyEscape})
+		for _, key := range h.keys {
+			fn(platform.Event{Type: platform.EvKeyDown, Key: key})
+		}
 	}
 }
 
@@ -33,20 +38,15 @@ func (h *menuCaptureHost) Present(rgba []byte, _, _ int) {
 	}
 }
 
-func TestNativeMainMenuFrame(t *testing.T) {
+func TestNativeMenuFrames(t *testing.T) {
 	wad := os.Getenv("LOOM_DOOM_MENU_WAD")
 	if wad == "" {
 		wad = filepath.Join("..", "data", "DOOM1.WAD")
 	}
-	const w, height = 240, 156 // reference preview viewport
-	capture := func(fullView, nativeMenu bool, openOnMap int) []byte {
+	capture := func(w, height int, fullView, native bool, keys ...platform.Key) []byte {
 		t.Helper()
-		h := &menuCaptureHost{host: &host{w: w, h: height, frame: make([]byte, frameSizeFor(w, height))}}
-		g, err := doom.New(doom.Options{
-			Platform: headless.New, Host: h, NoSound: true, Files: []string{wad},
-			Width: w, Height: height, FullView: fullView, NativeMenu: nativeMenu,
-			Map: openOnMap, ShotPath: "unused", ShotTics: 1000, // keep user settings untouched
-		})
+		h := &menuCaptureHost{host: &host{w: w, h: height, frame: make([]byte, frameSizeFor(w, height))}, keys: keys}
+		g, err := doom.New(doom.Options{Platform: headless.New, Host: h, NoSound: true, Files: []string{wad}, Width: w, Height: height, FullView: fullView, NativeMenu: native, Map: 1, ShotPath: "unused", ShotTics: 1000})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -57,31 +57,76 @@ func TestNativeMainMenuFrame(t *testing.T) {
 		}
 		return h.frame
 	}
-	frame := capture(true, true, 1)
-	offset := headerSize + w*height*4 + statsSize + faceSize
-	ov, tail := frame[offset:offset+overlaySize], frame[offset+overlaySize:]
-	if ov[2] != 6 || ov[mainMenuTag] != mainMenuVersion {
-		t.Fatalf("no main overlay: labels=%d version=%d", ov[2], ov[mainMenuTag])
+	esc, enter, down := platform.KeyEscape, platform.KeyEnter, platform.KeyDown
+	for _, tc := range []struct {
+		name, page string
+		w, h       int
+		keys       []platform.Key
+		count      int
+	}{
+		{"main", "main", 240, 156, []platform.Key{esc}, 6},
+		{"episode", "episode", 264, 108, []platform.Key{esc, enter}, 3},
+		{"episode-narrow", "episode", 160, 144, []platform.Key{esc, enter}, 3},
+		{"skill", "skill", 264, 144, []platform.Key{esc, enter, enter}, 5},
+		{"options", "options", 264, 132, []platform.Key{esc, 'o', enter, down, down, down}, 5},
+		{"sound", "sound", 264, 108, []platform.Key{esc, 'o', enter, 's', enter}, 2},
+		{"prompt", "prompt", 264, 132, []platform.Key{esc, 'q', enter}, 0},
+		{"load", "load", 320, 200, []platform.Key{esc, 'l', enter}, 6},
+		{"save", "save", 320, 200, []platform.Key{esc, 's', enter}, 6},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := capture(tc.w, tc.h, true, true, tc.keys...)
+			start := headerSize + tc.w*tc.h*4 + statsSize + faceSize
+			ov, tail := f[start:start+overlaySize], f[start+overlaySize:]
+			if ov[menuOverlayTag] != menuOverlayVersion {
+				t.Fatal("missing v1 tag")
+			}
+			n := int(binary.LittleEndian.Uint16(tail))
+			var data doom.MenuOverlay
+			if err := json.Unmarshal(tail[2:2+n], &data); err != nil {
+				t.Fatal(err)
+			}
+			if data.Page != tc.page || len(data.Items) != tc.count || data.LevelTitle == "" {
+				t.Fatalf("bad overlay: %+v", data)
+			}
+			if tc.page == "main" {
+				patch := tail[2+n:]
+				le := binary.LittleEndian
+				w, h := int(le.Uint16(patch)), int(le.Uint16(patch[2:]))
+				if w != 123 || h != 60 {
+					t.Fatalf("logo=%dx%d", w, h)
+				}
+				skull := patch[4+w*h*4:]
+				if le.Uint16(skull) != 20 || le.Uint16(skull[2:]) != 19 {
+					t.Fatal("bad skull patch")
+				}
+			}
+			if tc.page == "options" && (data.Items[1].Toggle != "ON" || data.Items[2].Toggle != "OFF" || data.Items[3].Max != 9 || data.Selected != 3) {
+				t.Fatalf("bad options controls: %+v", data)
+			}
+			if tc.page == "sound" && (data.Items[0].Max != 15 || data.Items[1].Max != 15) {
+				t.Fatalf("bad sound controls: %+v", data)
+			}
+			if tc.page == "prompt" && data.Prompt == "" {
+				t.Fatal("missing prompt")
+			}
+			legacy := capture(tc.w, tc.h, true, false, tc.keys...)
+			if legacy[start+menuOverlayTag] != 0 {
+				t.Fatal("extension without capability")
+			}
+			same := bytes.Equal(legacy[headerSize:headerSize+tc.w*tc.h*4], f[headerSize:headerSize+tc.w*tc.h*4])
+			if same != (tc.page == "load" || tc.page == "save") {
+				t.Fatal("baked contents did not follow replacement policy")
+			}
+			if dir := os.Getenv("LOOM_DOOM_MENU_CAPTURE_DIR"); dir != "" {
+				if err := os.WriteFile(filepath.Join(dir, tc.name+".frame"), f, 0600); err != nil {
+					t.Fatal(err)
+				}
+			}
+		})
 	}
-	le := binary.LittleEndian
-	lw, lh := int(le.Uint16(tail)), int(le.Uint16(tail[2:]))
-	skull := tail[4+lw*lh*4:]
-	if lw != 123 || lh != 60 || le.Uint16(skull) != 20 || le.Uint16(skull[2:]) != 19 {
-		t.Fatalf("unexpected WAD patch dimensions: %dx%d and %dx%d", lw, lh, le.Uint16(skull), le.Uint16(skull[2:]))
-	}
-	legacy := capture(true, false, 1)
-	if legacy[offset+mainMenuTag] != 0 || legacy[offset+2] != 6 {
-		t.Fatal("old reader should still get legacy menu labels and baked sprites")
-	}
-	if string(legacy[headerSize:headerSize+w*height*4]) == string(frame[headerSize:headerSize+w*height*4]) {
-		t.Fatal("clean scene still contains baked-in menu sprites")
-	}
-	if plain := capture(false, true, 1); plain[offset+mainMenuTag] != 0 || plain[offset+2] != 0 {
-		t.Fatal("non-FullView frame unexpectedly exported menu metadata")
-	}
-	if path := os.Getenv("LOOM_DOOM_MENU_FRAME_OUT"); path != "" {
-		if err := os.WriteFile(path, frame, 0o600); err != nil {
-			t.Fatal(err)
-		}
+	plain := capture(240, 156, false, true, esc)
+	if plain[headerSize+240*156*4+statsSize+faceSize+menuOverlayTag] != 0 {
+		t.Fatal("extension without FullView")
 	}
 }

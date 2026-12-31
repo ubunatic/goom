@@ -30,15 +30,18 @@ func TestNativeMainMenuSkullFrames(t *testing.T) {
 	m.skullTime = 8
 	m.draw()
 	second := g.Status()
-	if first.MenuCursor == nil || second.MenuCursor == nil || bytes.Equal(first.MenuCursor.Pix, second.MenuCursor.Pix) {
+	if first.Overlay == nil || second.Overlay == nil {
+		t.Fatal("no native overlay")
+	}
+	if first.Overlay.Cursor == nil || second.Overlay.Cursor == nil || bytes.Equal(first.Overlay.Cursor.Pix, second.Overlay.Cursor.Pix) {
 		t.Fatal("expected distinct WAD skull frames")
 	}
-	if first.MenuLogo == nil || first.MenuLogo != second.MenuLogo || !bytes.Equal(pixels, make([]byte, len(pixels))) {
+	if first.Overlay.Logo == nil || first.Overlay.Logo != second.Overlay.Logo || !bytes.Equal(pixels, make([]byte, len(pixels))) {
 		t.Fatal("sprites must be cached and not baked into the clean scene")
 	}
 	m.active = false
 	m.draw()
-	if closed := g.Status(); closed.MenuCursor != nil || len(closed.MenuLabels) != 0 {
+	if closed := g.Status(); closed.Overlay != nil || len(closed.MenuLabels) != 0 {
 		t.Fatal("closed menu leaked stale overlay data")
 	}
 }

@@ -113,6 +113,10 @@ func (m *menuSystem) drawSlot(x, y, slot int) {
 		v.named(x+i*8, y+7, "M_LSCNTR")
 	}
 	v.named(x+24*8, y+7, "M_LSRGHT")
+	v.text(x, y, m.slotText(slot))
+}
+
+func (m *menuSystem) slotText(slot int) string {
 	text := m.slots[slot]
 	if m.editSlot == slot {
 		text = m.editText
@@ -122,5 +126,5 @@ func (m *menuSystem) drawSlot(x, y, slot int) {
 	} else if text == "" {
 		text = "empty slot"
 	}
-	v.text(x, y, text)
+	return text
 }

@@ -2,7 +2,6 @@ package doom
 
 import (
 	"github.com/ubunatic/goom/internal/game"
-	"image"
 )
 
 // FaceWidth and FaceHeight are the dimensions of the exposed status-bar face RGBA buffer.
@@ -13,21 +12,21 @@ const (
 
 // Status is a snapshot of the game for an embedding program.
 type Status struct {
-	Playing              bool                              // the player is in a level
-	Menu                 bool                              // a menu or prompt is open
-	Automap              bool                              // automap overlay is active
-	FullView             bool                              // full 200px view rendered without STBAR
-	HasFace              bool                              // FaceRGBA holds the current frame's face patch
-	FaceName             string                            // current status-bar face patch name
-	FaceRGBA             *[FaceWidth * FaceHeight * 4]byte // RGBA face pixels (A=0 transparent)
-	Message              string                            // active STCFN HUD message (FullView)
-	MenuX                int                               // virtual 320x200 X origin of active menu items
-	MenuY                int                               // virtual 320x200 Y origin of active menu items
-	MenuItem             int                               // active selected item index (-1 if none)
-	MenuSkull            int                               // skull blink frame (0 or 1)
-	MenuLabels           []string                          // title-case labels for native menu font rendering
-	MenuLogo, MenuCursor *image.RGBA                       // v1 clean-scene main menu, when both are present
-	Player               *game.Player                      // set while Playing, read only
+	Playing    bool                              // the player is in a level
+	Menu       bool                              // a menu or prompt is open
+	Automap    bool                              // automap overlay is active
+	FullView   bool                              // full 200px view rendered without STBAR
+	HasFace    bool                              // FaceRGBA holds the current frame's face patch
+	FaceName   string                            // current status-bar face patch name
+	FaceRGBA   *[FaceWidth * FaceHeight * 4]byte // RGBA face pixels (A=0 transparent)
+	Message    string                            // active STCFN HUD message (FullView)
+	MenuX      int                               // virtual 320x200 X origin of active menu items
+	MenuY      int                               // virtual 320x200 Y origin of active menu items
+	MenuItem   int                               // active selected item index (-1 if none)
+	MenuSkull  int                               // skull blink frame (0 or 1)
+	MenuLabels []string                          // title-case labels for native menu font rendering
+	Overlay    *OverlayFrame                     // optional v1 overlay for the presented frame
+	Player     *game.Player                      // set while Playing, read only
 }
 
 func (g *Game) barHeight(scale int) int {
@@ -96,9 +95,11 @@ func (g *Game) Status() Status {
 	}
 	if g.opts.FullView && g.menu != nil && g.menu.active && g.menu.prompt == "" && g.menu.helpIndex < 0 {
 		s.MenuX, s.MenuY, s.MenuItem, s.MenuSkull, s.MenuLabels = g.menu.nativeOverlay()
-		s.MenuLogo, s.MenuCursor = g.menu.logo, g.menu.cursor
 	} else {
 		s.MenuItem = -1
+	}
+	if g.menu != nil {
+		s.Overlay = g.menu.overlay
 	}
 	return s
 }
