@@ -3,7 +3,6 @@ package engine
 import (
 	"encoding/binary"
 	"fmt"
-	"image"
 	"os"
 	"sync/atomic"
 	"syscall"
@@ -351,21 +350,16 @@ func (h *host) putStats(b []byte) {
 	le.PutUint32(b, flags)
 }
 
-// v1: length-prefixed JSON metadata followed by two optional RGBA patches.
+// v1: length-prefixed JSON metadata followed by logo/cursor and, for load/save, three WAD tiles.
 func putMenuOverlay(b []byte, o *doom.OverlayFrame) int {
-	size := 2 + len(o.Metadata) + 8
-	for _, p := range []*image.RGBA{o.Logo, o.Cursor} {
-		if p != nil {
-			size += len(p.Pix)
-		}
-	}
+	size := o.WireSize()
 	if size > len(b) || size > doom.MenuPayloadMax || len(o.Metadata) == 0 {
 		return 0
 	}
 	le := binary.LittleEndian
 	le.PutUint16(b, uint16(len(o.Metadata)))
 	pos := 2 + copy(b[2:], o.Metadata)
-	for _, p := range []*image.RGBA{o.Logo, o.Cursor} {
+	for _, p := range o.WirePatches() {
 		clear(b[pos : pos+4])
 		if p != nil {
 			le.PutUint16(b[pos:], uint16(p.Rect.Dx()))

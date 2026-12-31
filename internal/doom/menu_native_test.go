@@ -25,9 +25,11 @@ func TestNativeMainMenuSkullFrames(t *testing.T) {
 	page := &menuPage{title: "M_DOOM", items: []menuItem{{patch: "M_NGAME"}}}
 	g.menu = &menuSystem{g: g, active: true, main: page, page: page, helpIndex: -1}
 	m := g.menu
+	m.overlay = g.captureMenuOverlay()
 	m.draw()
 	first := g.Status()
 	m.skullTime = 8
+	m.overlay = g.captureMenuOverlay()
 	m.draw()
 	second := g.Status()
 	if first.Overlay == nil || second.Overlay == nil {
@@ -40,6 +42,7 @@ func TestNativeMainMenuSkullFrames(t *testing.T) {
 		t.Fatal("sprites must be cached and not baked into the clean scene")
 	}
 	m.active = false
+	m.overlay = g.captureMenuOverlay()
 	m.draw()
 	if closed := g.Status(); closed.Overlay != nil || len(closed.MenuLabels) != 0 {
 		t.Fatal("closed menu leaked stale overlay data")

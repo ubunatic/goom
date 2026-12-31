@@ -9,17 +9,17 @@ import (
 // MenuPayloadMax bounds the optional v1 SHM tail, independent of WAD sizes.
 const MenuPayloadMax = 32 * 1024
 
-// MenuOverlay carries semantic data, not terminal geometry. Baked pages are
-// exported for consumers but are not removed from the framebuffer yet.
+// MenuOverlay carries semantic data, not terminal geometry. Intermission
+// metadata is informational; that screen remains baked.
 type MenuOverlay struct {
 	Page              string            `json:"page,omitempty"`
 	Titles            []string          `json:"titles,omitempty"`
 	Items             []MenuOverlayItem `json:"items,omitempty"`
 	Selected          int               `json:"selected"`
 	Prompt            string            `json:"prompt,omitempty"`
-	LevelTitle        string            `json:"level_title,omitempty"`
 	AutomapTitle      string            `json:"automap_title,omitempty"`
 	IntermissionTitle string            `json:"intermission_title,omitempty"`
+	FinaleStory       string            `json:"finale_story,omitempty"`
 	Finale            string            `json:"finale,omitempty"`
 }
 
@@ -28,15 +28,17 @@ type MenuOverlayItem struct {
 	Toggle  string `json:"toggle,omitempty"`
 	Value   int    `json:"value,omitempty"`
 	Max     int    `json:"max,omitempty"`
+	Cursor  bool   `json:"cursor,omitempty"`
 	Editing bool   `json:"editing,omitempty"`
 }
 
 // OverlayFrame is serialized before drawing so an oversized payload always
 // falls back atomically, rather than suppressing UI the reader cannot receive.
 type OverlayFrame struct {
-	Metadata     []byte
-	Logo, Cursor *image.RGBA
-	ReplaceMenu  bool
+	Metadata                                        []byte
+	Logo, Cursor                                    *image.RGBA
+	SlotTiles                                       [3]*image.RGBA
+	ReplaceMenu, ReplaceAutomapTitle, ReplaceFinale bool
 }
 
 func (g *Game) captureMenuOverlay() *OverlayFrame {
@@ -45,11 +47,12 @@ func (g *Game) captureMenuOverlay() *OverlayFrame {
 	}
 	m := g.menu
 	data := MenuOverlay{Selected: -1}
+	var out OverlayFrame
 	switch g.state {
 	case stateLevel:
-		data.LevelTitle = g.levelTitle()
-		if g.am.active {
-			data.AutomapTitle = data.LevelTitle
+		if g.am != nil && g.am.active {
+			data.AutomapTitle = g.levelTitle()
+			out.ReplaceAutomapTitle = data.AutomapTitle != ""
 		}
 	case stateIntermission:
 		if g.inter.stage != 2 {
@@ -59,8 +62,11 @@ func (g *Game) captureMenuOverlay() *OverlayFrame {
 		}
 	case stateFinale:
 		data.Finale = g.fin.visibleText()
+		if data.Finale != "" {
+			data.FinaleStory = g.fin.text
+			out.ReplaceFinale = true
+		}
 	}
-	var out OverlayFrame
 	switch {
 	case m.helpIndex >= 0:
 		data.Page = "help"
@@ -88,8 +94,24 @@ func (g *Game) captureMenuOverlay() *OverlayFrame {
 		if p == m.load || p == m.save {
 			data.Selected = m.item
 			for i := range p.items {
-				data.Items = append(data.Items, MenuOverlayItem{Label: m.slotText(i), Editing: m.editSlot == i})
+				text, editing, cursor := m.slotDescription(i)
+				data.Items = append(data.Items, MenuOverlayItem{Label: text, Editing: editing, Cursor: cursor})
 			}
+			for i, name := range slotTileNames {
+				tile, ok := m.overlayPatch(name)
+				if !ok {
+					return nil
+				}
+				out.SlotTiles[i] = tile
+			}
+			if out.SlotTiles[0].Rect.Dy() != out.SlotTiles[1].Rect.Dy() || out.SlotTiles[2].Rect.Dy() != out.SlotTiles[1].Rect.Dy() {
+				return nil
+			}
+			var ok bool
+			if out.Cursor, ok = m.overlayPatch(m.skullPatch()); !ok {
+				return nil
+			}
+			out.ReplaceMenu = true
 		} else {
 			for i, it := range p.items {
 				label := m.nativePageLabel(i, it)
@@ -130,24 +152,38 @@ func (g *Game) captureMenuOverlay() *OverlayFrame {
 			out.ReplaceMenu = true
 		}
 	}
-	if data.Page == "" && data.LevelTitle == "" && data.Finale == "" && data.IntermissionTitle == "" {
+	if data.Page == "" && data.AutomapTitle == "" && data.Finale == "" && data.IntermissionTitle == "" {
 		return nil
 	}
 	meta, err := json.Marshal(data)
 	if err != nil {
 		return nil
 	}
-	size := 2 + len(meta) + 8
-	for _, p := range []*image.RGBA{out.Logo, out.Cursor} {
+	out.Metadata = meta
+	if out.WireSize() > MenuPayloadMax {
+		return nil
+	}
+	return &out
+}
+
+// WirePatches preserves the original two entries; only load/save add tiles.
+func (o *OverlayFrame) WirePatches() []*image.RGBA {
+	p := []*image.RGBA{o.Logo, o.Cursor}
+	if o.SlotTiles[0] != nil {
+		p = append(p, o.SlotTiles[:]...)
+	}
+	return p
+}
+
+func (o *OverlayFrame) WireSize() int {
+	size := 2 + len(o.Metadata)
+	for _, p := range o.WirePatches() {
+		size += 4
 		if p != nil {
 			size += len(p.Pix)
 		}
 	}
-	if size > MenuPayloadMax {
-		return nil
-	}
-	out.Metadata = meta
-	return &out
+	return size
 }
 
 func onOffLabel(on bool) string {

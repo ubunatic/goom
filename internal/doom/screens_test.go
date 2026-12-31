@@ -56,6 +56,6 @@ func TestScreens(t *testing.T) {
 	for i := 0; i < 2000; i++ {
 		f.tick(false)
 	}
-	f.draw()
+	f.drawWithText(true)
 	save("finale.png")
 }

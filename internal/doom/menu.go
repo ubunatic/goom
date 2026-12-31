@@ -389,8 +389,8 @@ var menuPatchLabels = map[string]string{
 	"M_SVOL":   "Sound Volume",
 	"M_SFXVOL": "Sfx Volume",
 	"M_MUSVOL": "Music Volume",
-	"M_JKILL":  "Young To Die",
-	"M_ROUGH":  "Not Too Rough",
+	"M_JKILL":  "I'm Too Young To Die",
+	"M_ROUGH":  "Hey, Not Too Rough",
 	"M_HURT":   "Hurt Me Plenty",
 	"M_ULTRA":  "Ultra-Violence",
 	"M_NMARE":  "Nightmare!",
@@ -458,7 +458,6 @@ func (m *menuSystem) menuPatchImage(name string) *image.RGBA {
 }
 
 func (m *menuSystem) draw() {
-	m.overlay = m.g.captureMenuOverlay()
 	if m.overlay != nil && m.overlay.ReplaceMenu {
 		return
 	}

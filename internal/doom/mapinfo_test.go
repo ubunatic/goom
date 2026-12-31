@@ -158,7 +158,7 @@ func TestSigil(t *testing.T) {
 	f := g.at(5, 8).mapFinale()
 	f.count = 10000
 	g.v.clear()
-	f.draw()
+	f.drawWithText(true)
 	shot("sigil-finale.png")
 }
 

@@ -89,7 +89,7 @@ func Run(args []string) error {
 	}
 	defer h.close()
 	g, err := doom.New(doom.Options{Platform: headless.New, Files: []string{*iwad}, Scale: max(*scale, 1), Aspect: aspect, Width: *exactW, Height: *exactH, Host: h, NoSound: *noSound, SoundFont: *soundFont,
-		FullView: *fullView, NativeMenu: *fullView && os.Getenv("LOOM_DOOM_MENU_OVERLAY") == "2",
+		FullView: *fullView, NativeMenu: *fullView && os.Getenv("LOOM_DOOM_MENU_OVERLAY") == "3",
 		Episode: 1, Map: *mapNum, Skill: min(max(*skill, 1), 5) - 1})
 	if err != nil {
 		return err

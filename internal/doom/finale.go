@@ -198,7 +198,7 @@ func (f *finale) tick(pressed bool) bool {
 	return pressed
 }
 
-func (f *finale) draw() {
+func (f *finale) drawWithText(showText bool) {
 	if f.stage == 1 {
 		f.v.named(0, 0, f.picture)
 		return
@@ -208,6 +208,8 @@ func (f *finale) draw() {
 	} else {
 		f.v.named(0, 0, f.flat) // UMAPINFO backdrops may be pictures
 	}
-	n := min(f.count/textSpeed, len(f.text))
-	f.v.text(10, 10, f.text[:n])
+	if showText {
+		n := min(f.count/textSpeed, len(f.text))
+		f.v.text(10, 10, f.text[:n])
+	}
 }

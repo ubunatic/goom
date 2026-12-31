@@ -106,25 +106,29 @@ func (m *menuSystem) quickLoad() {
 	})
 }
 
+var slotTileNames = [3]string{"M_LSLEFT", "M_LSCNTR", "M_LSRGHT"}
+
 func (m *menuSystem) drawSlot(x, y, slot int) {
 	v := m.g.v
-	v.named(x-8, y+7, "M_LSLEFT")
+	v.named(x-8, y+7, slotTileNames[0])
 	for i := 0; i < 24; i++ {
-		v.named(x+i*8, y+7, "M_LSCNTR")
+		v.named(x+i*8, y+7, slotTileNames[1])
 	}
-	v.named(x+24*8, y+7, "M_LSRGHT")
-	v.text(x, y, m.slotText(slot))
+	v.named(x+24*8, y+7, slotTileNames[2])
+	text, _, cursor := m.slotDescription(slot)
+	if cursor {
+		text += "_"
+	}
+	v.text(x, y, text)
 }
 
-func (m *menuSystem) slotText(slot int) string {
-	text := m.slots[slot]
+func (m *menuSystem) slotDescription(slot int) (text string, editing, cursor bool) {
 	if m.editSlot == slot {
-		text = m.editText
-		if m.skullTime&8 != 0 {
-			text += "_"
-		}
-	} else if text == "" {
+		return m.editText, true, m.skullTime&8 != 0
+	}
+	text = m.slots[slot]
+	if text == "" {
 		text = "empty slot"
 	}
-	return text
+	return text, false, false
 }

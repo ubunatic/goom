@@ -315,6 +315,8 @@ func (g *Game) viewFor(p *game.Player, frac fixed.Fixed) render.View {
 }
 
 func (g *Game) drawFrame(frac fixed.Fixed) {
+	overlay := g.captureMenuOverlay()
+	g.menu.overlay = overlay
 	pal := 0
 	if g.state != stateLevel {
 		g.v.clear()
@@ -330,7 +332,9 @@ func (g *Game) drawFrame(frac fixed.Fixed) {
 		restore := g.world.Interpolate(frac)
 		if g.am.active {
 			g.am.draw(g.v, g.world)
-			g.v.text(0, 168-11, g.levelTitle())
+			if overlay == nil || !overlay.ReplaceAutomapTitle {
+				g.v.text(0, 168-11, g.levelTitle())
+			}
 		} else {
 			g.r.RenderView(g.viewFor(p, frac))
 			g.drawAimLabel()
@@ -349,7 +353,7 @@ func (g *Game) drawFrame(frac fixed.Fixed) {
 	case stateIntermission:
 		g.inter.draw()
 	case stateFinale:
-		g.fin.draw()
+		g.fin.drawWithText(overlay == nil || !overlay.ReplaceFinale)
 	}
 	g.menu.draw()
 	activePal := gammaCorrect((*[256][3]byte)(&g.gfx.Palettes[pal]), g.settings.Gamma)
