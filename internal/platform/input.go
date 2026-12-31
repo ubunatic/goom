@@ -88,7 +88,7 @@ var keyMap = func() map[uint32]Key {
 	m := map[uint32]Key{13: KeyEnter, 27: KeyEscape, 9: KeyTab, 8: KeyBackspace}
 	for scancode, k := range map[uint32]Key{
 		82: KeyUp, 81: KeyDown, 80: KeyLeft, 79: KeyRight, 88: KeyEnter, // keypad
-		225: KeyShift, 229: KeyShift, 224: KeyCtrl, 228: KeyCtrl, 227: KeyCtrl,
+		225: KeyShift, 229: KeyShift, 224: KeyCtrl, 228: KeyCtrl,
 		226: KeyAlt, 230: KeyAlt, 72: KeyPause,
 	} {
 		m[scancode|scancodeMask] = k
